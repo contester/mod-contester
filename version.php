@@ -15,22 +15,18 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Defines the version and other meta-info about the plugin
- *
- * Setting the $plugin->version to 0 prevents the plugin from being installed.
- * See https://docs.moodle.org/dev/version.php for more info.
+ * Plugin version and metadata for mod_contester.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name <your@email.address>
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_contester';
-$plugin->version = 2006042900;
-$plugin->release = 'v0.1';
-$plugin->requires = 2015041200;
-$plugin->maturity = MATURITY_ALPHA;
-$plugin->cron = 0;
-$plugin->dependencies = array();
+$plugin->version = 2026122600;
+$plugin->requires = 2024100700;
+$plugin->supported = [405, 503];
+$plugin->release = '2.0.0';
+$plugin->maturity = MATURITY_RC;

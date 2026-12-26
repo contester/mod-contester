@@ -13,12 +13,14 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
 /**
- * @package    mod_choice
- * @subpackage backup-moodle2
- * @copyright 2010 onwards Eloy Lafuente (stronk7) {@link http://stronk7.com}
- * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * Backup settings definitions for mod_contester.
+ *
+ * @package    mod_contester
+ * @category   backup
+ * @copyright  2026 SGU Contester
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
- // This activity has not particular settings but the inherited from the generic
- // backup_activity_task so here there isn't any class definition, like the ones
- // existing in /backup/moodle2/backup_settingslib.php (activities section)
+
+defined('MOODLE_INTERNAL') || die();

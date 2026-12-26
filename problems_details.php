@@ -1,126 +1,247 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/// This page: add and remove problems and change contest settings
+/**
+ * Manages mapped problems and contest settings for a contester instance.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    require_once("../../config.php");
-    require_once("lib.php");
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    $id = optional_param('id', 0, PARAM_INT); // Course Module ID, or
-    $a  = optional_param('a', 0, PARAM_INT);  // contester ID
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
 
-    global $DB;
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
 
-    if ($id) {
-        if (! $cm = $DB->get_record("course_modules", array("id" => $id))) {
-            print_error("Course Module ID was incorrect");
-        }
-        if (! $course = $DB->get_record("course", array("id" => $cm->course))) {
-            print_error("Course is misconfigured");
-        }
-        if (! $contester = $DB->get_record("contester", array("id" => $cm->instance))) {
-            print_error("Course module is incorrect");
-        }
+if (!\mod_contester\local\access::can_manage_problems($context)) {
+    throw new \moodle_exception('accessdenied', 'mod_contester');
+}
 
-    } else {
-        if (! $contester = $DB->get_record("contester", array("id" => $a))) {
-            print_error("Course module is incorrect");
+$url = new moodle_url('/mod/contester/problems_details.php', ['a' => $contester->id]);
+contester_page_header($cm, $course, $contester, $context, $url, get_string('manageproblems', 'mod_contester'), 'problems');
+
+$canedit = \mod_contester\local\access::can_edit_problems();
+$canrejudge = \mod_contester\local\access::can_rejudge($context);
+
+$toolbar = [
+    html_writer::link(
+        new moodle_url('/mod/contester/problems_preview.php', ['a' => $contester->id]),
+        get_string('problemspreview', 'mod_contester'),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
+    html_writer::link(
+        new moodle_url('/mod/contester/problems_preview_all.php', ['a' => $contester->id]),
+        get_string('problemspreviewall', 'mod_contester'),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
+];
+if ($canedit) {
+    $toolbar[] = html_writer::link(
+        new moodle_url('/mod/contester/upload_problem_form.php', ['a' => $contester->id]),
+        get_string('uploadtask', 'mod_contester'),
+        ['class' => 'btn btn-outline-primary btn-sm']
+    );
+    $toolbar[] = html_writer::link(
+        new moodle_url('/mod/contester/bridge_status.php', ['a' => $contester->id]),
+        get_string('bridge_status', 'mod_contester'),
+        ['class' => 'btn btn-outline-info btn-sm']
+    );
+}
+if ($canrejudge) {
+    $toolbar[] = html_writer::link(
+        new moodle_url('/mod/contester/rejudge.php', ['a' => $contester->id]),
+        get_string('rejudge', 'mod_contester'),
+        ['class' => 'btn btn-outline-warning btn-sm']
+    );
+}
+echo html_writer::div(implode(' ', $toolbar), 'd-flex flex-wrap gap-2 mb-4');
+
+$mapped = $DB->get_records_sql(
+    'SELECT p.id, p.dbid, p.name, p.backend_ref, p.backend_revision, pm.id AS pm_id
+       FROM {contester_problemmap} pm
+       JOIN {contester_problems} p ON p.id = pm.problemid
+      WHERE pm.contesterid = ?
+      ORDER BY pm.id ASC',
+    [$contester->id]
+);
+
+$available = $DB->get_records_sql(
+    'SELECT p.id, p.dbid, p.name, p.backend_ref
+       FROM {contester_problems} p
+      WHERE p.id NOT IN (
+          SELECT pm.problemid FROM {contester_problemmap} pm WHERE pm.contesterid = ?
+      )
+      ORDER BY p.dbid ASC, p.name ASC',
+    [$contester->id]
+);
+
+echo html_writer::start_tag('form', [
+    'method' => 'post',
+    'action' => (new moodle_url('/mod/contester/save_problems.php'))->out(false),
+]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+
+echo $OUTPUT->heading(get_string('problemstodelete', 'mod_contester'), 4);
+if (!$mapped) {
+    echo $OUTPUT->notification(get_string('noproblems', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
+} else {
+    $table = new html_table();
+    $table->attributes['class'] = 'table table-striped table-bordered table-sm generaltable mb-4';
+    $table->head = [
+        get_string('remove', 'mod_contester'),
+        'dbid',
+        get_string('name', 'mod_contester'),
+        get_string('backend_ref', 'mod_contester'),
+        get_string('action', 'mod_contester'),
+    ];
+    foreach ($mapped as $p) {
+        $links = [
+            html_writer::link(
+                new moodle_url('/mod/contester/problem_preview.php', ['a' => $contester->id, 'pid' => (int)$p->id]),
+                get_string('preview')
+            ),
+        ];
+        if ($canedit) {
+            $links[] = html_writer::link(
+                new moodle_url('/mod/contester/problem_details.php', ['a' => $contester->id, 'pid' => (int)$p->id]),
+                get_string('problemdetails', 'mod_contester')
+            );
+            $links[] = html_writer::link(
+                new moodle_url('/mod/contester/problem_tags_details.php', ['a' => $contester->id, 'pid' => (int)$p->id]),
+                get_string('tagsdetails', 'mod_contester')
+            );
         }
-        if (! $course = $DB->get_record("course", array("id" => $contester->course))) {
-            print_error("Course is misconfigured");
+        if ($canrejudge) {
+            $links[] = html_writer::link(
+                new moodle_url('/mod/contester/rejudge.php', ['a' => $contester->id, 'pid' => (int)$p->pm_id]),
+                get_string('rejudge', 'mod_contester')
+            );
         }
-        if (! $cm = get_coursemodule_from_instance("contester", $contester->id, $course->id)) {
-            print_error("Course Module ID was incorrect");
-        }
+        $backendcell = !empty($p->backend_ref)
+            ? html_writer::span(
+                s((string)$p->backend_ref . (!empty($p->backend_revision) ? '@' . (int)$p->backend_revision : '')),
+                'badge bg-info text-dark'
+            )
+            : html_writer::span(s(get_string('legacyproblem', 'mod_contester')), 'badge bg-secondary text-white');
+
+        $table->data[] = [
+            html_writer::empty_tag('input', [
+                'type' => 'checkbox',
+                'name' => 'probsdel[]',
+                'value' => (string)(int)$p->id,
+                'class' => 'form-check-input',
+            ]),
+            (string)(int)$p->dbid,
+            s($p->name),
+            $backendcell,
+            implode(' · ', $links),
+        ];
     }
+    echo html_writer::table($table);
+}
 
-    require_login($course->id);
-    //add_to_log($course->id, "contester", "details", "details.php?id=$cm->id", "$contester->id");
-    $context = context_module::instance($cm->id);
-    $is_admin = has_capability('moodle/site:config', $context);
-    $is_teacher = has_capability('moodle/course:viewhiddenactivities', $context);    
-
-    if (!$is_admin && !$is_teacher) print_error(get_string('accessdenied', 'contester'));
-
-/// Print the page header
-
-    $PAGE->set_url('/mod/contester/problems_details.php', array('a' => $a));
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-
-    $contester_url = new moodle_url('/mod/contester/view.php', array('a' => $a));
-    $PAGE->navbar->add("$contester->name", $contester_url);
-    $PAGE->set_focuscontrol("");
-    $PAGE->set_cacheable(true);
-
-    echo $OUTPUT->header();
-
-/// Print the main part of the page
-    contester_print_begin($contester->id, $contester->name);
-
-    echo '<form action=save_problems.php method="POST">';
-    echo '<center>';
-    contester_show_problems_to_delete($a);
-    echo '<br>';
-    contester_show_problems_to_add($a);
-
-    $res = $DB->get_record('contester', array('id' => $a));
-
-    echo "<p>";
-
-    $out = "<nobr><input type=\"checkbox\" name=\"freeview\" value=\"1\" ";
-    if ($res->freeview)
-        $out .= "checked";
-    $out .= ">".get_string('viewable', 'contester');
-    echo $out;
-    echo "</br>";
-
-    $out = "<nobr><input type=\"checkbox\" name=\"viewown\" value=\"1\" ";
-    if ($res->viewown)
-        $out .= "checked";
-    $out .= ">".get_string('viewown', 'contester');
-    echo $out;
-    echo "</p>";
-
-/// iomethod mode
-    echo "<p>";
-    echo get_string('iomethod', 'contester')."<br />";
-    echo "<select name=\"iomethodmode\" id=\"iomodeselect\">";
-    echo "<option value=\"0\"";
-    if ($res->iomethodmode == 0)
-        echo " selected";
-    echo ">".get_string('mode_file', 'contester')."</option>";
-    echo "<option value=\"1\"";
-    if ($res->iomethodmode == 1)
-        echo " selected";
-    echo ">".get_string('mode_console', 'contester')."</option>";
-    echo "<option value=\"2\"";
-    if ($res->iomethodmode == 2)
-        echo " selected";
-    echo ">".get_string('mode_both', 'contester')."</option>";
-    echo "</select>";
-    echo "</p>";
-
-
-    contester_print_link_to_problems_preview($a);
-
-    if ($is_admin) {
-        echo '<p>';
-        contester_print_link_to_upload($a);
-        echo '</p>';
+echo $OUTPUT->heading(get_string('availableproblems', 'mod_contester'), 4);
+if (!$available) {
+    echo html_writer::tag('p', s(get_string('noproblems', 'mod_contester')), ['class' => 'text-muted']);
+} else {
+    echo html_writer::start_div('contester-checklist border rounded p-2 mb-4');
+    foreach ($available as $p) {
+        $badge = !empty($p->backend_ref)
+            ? ' ' . html_writer::span(s((string)$p->backend_ref), 'badge bg-info text-dark')
+            : '';
+        echo html_writer::div(
+            html_writer::empty_tag('input', [
+                'type' => 'checkbox',
+                'name' => 'probsadd[]',
+                'id' => 'probadd-' . (int)$p->id,
+                'value' => (string)(int)$p->id,
+                'class' => 'form-check-input',
+            ]) . ' ' .
+            html_writer::tag('label', s('[' . (int)$p->dbid . '] ' . $p->name), ['for' => 'probadd-' . (int)$p->id, 'class' => 'form-check-label']) .
+            $badge,
+            'form-check'
+        );
     }
+    echo html_writer::end_div();
+}
 
-    echo '<br>';
+echo $OUTPUT->heading(get_string('contestsettings', 'mod_contester'), 4);
+echo html_writer::start_div('card card-body mb-4');
 
-    echo '</center>';
+$checks = [
+    'freeview' => ['label' => get_string('viewable', 'mod_contester'), 'val' => !empty($contester->freeview)],
+    'viewown' => ['label' => get_string('viewown', 'mod_contester'), 'val' => !empty($contester->viewown)],
+    'show_checker_msg' => ['label' => get_string('show_checker_msg', 'mod_contester'), 'val' => !empty($contester->show_checker_msg)],
+];
+foreach ($checks as $name => $cfg) {
+    $attrs = ['type' => 'checkbox', 'class' => 'form-check-input', 'id' => 'setting-' . $name, 'name' => $name, 'value' => '1'];
+    if ($cfg['val']) {
+        $attrs['checked'] = 'checked';
+    }
+    echo html_writer::div(
+        html_writer::empty_tag('input', $attrs) . ' ' .
+        html_writer::tag('label', s($cfg['label']), ['class' => 'form-check-label', 'for' => 'setting-' . $name]),
+        'form-check mb-2'
+    );
+}
 
-    echo '<center><input type=submit value="'.get_string('save', 'contester').'"</center>';
-    echo '<input type=hidden name="a" value="'.$contester->id.'">';
-    echo '</form>';
+echo html_writer::start_div('row g-3 mt-1');
+echo html_writer::start_div('col-md-6');
+echo html_writer::tag('label', s(get_string('iomethod', 'mod_contester')), ['class' => 'form-label', 'for' => 'iomodeselect']);
+echo html_writer::start_tag('select', ['name' => 'iomethodmode', 'id' => 'iomodeselect', 'class' => 'form-select']);
+foreach ([0 => 'mode_file', 1 => 'mode_console', 2 => 'mode_both'] as $val => $key) {
+    $attrs = ['value' => (string)$val];
+    if ((int)$contester->iomethodmode === $val) {
+        $attrs['selected'] = 'selected';
+    }
+    echo html_writer::tag('option', s(get_string($key, 'mod_contester')), $attrs);
+}
+echo html_writer::end_tag('select');
+echo html_writer::end_div();
 
-    contester_print_end();
+echo html_writer::start_div('col-md-6');
+echo html_writer::tag('label', s(get_string('grademode', 'mod_contester')), ['class' => 'form-label', 'for' => 'grademodeselect']);
+echo html_writer::start_tag('select', ['name' => 'grademode', 'id' => 'grademodeselect', 'class' => 'form-select']);
+$grademodes = [
+    \mod_contester\local\scoring::GRADEMODE_ATTEMPT_DECAY => get_string('grademode_attempt_decay', 'mod_contester'),
+    \mod_contester\local\scoring::GRADEMODE_SOLVED_COUNT => get_string('grademode_solved_count', 'mod_contester'),
+    \mod_contester\local\scoring::GRADEMODE_BEST_RATIO => get_string('grademode_best_ratio', 'mod_contester'),
+];
+$currentgrademode = isset($contester->grademode) ? (int)$contester->grademode : \mod_contester\local\scoring::GRADEMODE_ATTEMPT_DECAY;
+foreach ($grademodes as $val => $label) {
+    $attrs = ['value' => (string)$val];
+    if ($currentgrademode === $val) {
+        $attrs['selected'] = 'selected';
+    }
+    echo html_writer::tag('option', s($label), $attrs);
+}
+echo html_writer::end_tag('select');
+echo html_writer::end_div();
+echo html_writer::end_div();
 
+echo html_writer::end_div();
 
-/// Finish the page
-    echo $OUTPUT->footer();
+echo html_writer::tag('button', s(get_string('save', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-primary']);
+echo html_writer::end_tag('form');
 
-?>
+echo $OUTPUT->footer();

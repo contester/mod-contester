@@ -15,105 +15,84 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Provides the restore activity task class
+ * Provides the restore activity task class for mod_contester.
  *
  * @package   mod_contester
  * @category  backup
- * @copyright 2015 Your Name <your@email.adress>
+ * @copyright 2026 SGU Contester
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
-require_once($CFG->dirroot . '/mod/contester/backup/moodle2/restore_contester_stepslib.php'); // Because it exists (must)
+require_once($CFG->dirroot . '/mod/contester/backup/moodle2/restore_contester_stepslib.php');
 
 /**
- * Restore task for the contester activity module
- *
- * Provides all the settings and steps to perform complete restore of the activity.
- *
- * @package   mod_contester
- * @category  backup
- * @copyright 2015 Your Name <your@email.adress>
- * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * Restore task for the contester activity module.
  */
 class restore_contester_activity_task extends restore_activity_task {
-
     /**
-     * Define (add) particular settings this activity can have
+     * Define particular settings this activity can have.
+     *
+     * @return void
      */
-    protected function define_my_settings() {
-
-        // No particular settings for this activity.
+    protected function define_my_settings(): void {
     }
 
     /**
-     * Define (add) particular steps this activity can have
+     * Define particular steps this activity can have.
+     *
+     * @return void
      */
-    protected function define_my_steps() {
-
-        // We have just one structure step here.
+    protected function define_my_steps(): void {
         $this->add_step(new restore_contester_activity_structure_step('contester_structure', 'contester.xml'));
     }
 
     /**
-     * Define the contents in the activity that must be
-     * processed by the link decoder
-     */
-    static public function define_decode_contents() {
-        $contents = array();
-
-        $contents[] = new restore_decode_content('contester', array('intro'), 'contester');
-
-        return $contents;
-    }
-
-    /**
-     * Define the decoding rules for links belonging
-     * to the activity to be executed by the link decoder
-     */
-    static public function define_decode_rules() {
-        $rules = array();
-
-        $rules[] = new restore_decode_rule('CONTESTERVIEWBYID', '/mod/contester/view.php?id=$1', 'course_module');
-        $rules[] = new restore_decode_rule('CONTESTERINDEX', '/mod/contester/index.php?id=$1', 'course');
-
-        return $rules;
-
-    }
-
-    /**
-     * Define the restore log rules that will be applied
-     * by the {@link restore_logs_processor} when restoring
-     * contester logs. It must return one array
-     * of {@link restore_log_rule} objects
-     */
-    static public function define_restore_log_rules() {
-        $rules = array();
-        $rules[] = new restore_log_rule('contester', 'add', 'view.php?id={course_module}', '{contester}');
-        $rules[] = new restore_log_rule('contester', 'update', 'view.php?id={course_module}', '{contester}');
-        $rules[] = new restore_log_rule('contester', 'view', 'view.php?id={course_module}', '{contester}');
-        $rules[] = new restore_log_rule('contester', 'choose', 'view.php?id={course_module}', '{contester}');
-        $rules[] = new restore_log_rule('contester', 'choose again', 'view.php?id={course_module}', '{contester}');
-        $rules[] = new restore_log_rule('contester', 'report', 'report.php?id={course_module}', '{contester}');
-        return $rules;
-    }
-
-    /**
-     * Define the restore log rules that will be applied
-     * by the {@link restore_logs_processor} when restoring
-     * course logs. It must return one array
-     * of {@link restore_log_rule} objects
+     * Define contents processed by the link decoder.
      *
-     * Note this rules are applied when restoring course logs
-     * by the restore final task, but are defined here at
-     * activity level. All them are rules not linked to any module instance (cmid = 0)
+     * @return array<int, restore_decode_content>
      */
-    static public function define_restore_log_rules_for_course() {
-        $rules = array();
+    public static function define_decode_contents() {
+        return [
+            new restore_decode_content('contester', ['intro'], 'contester'),
+        ];
+    }
 
-        $rules[] = new restore_log_rule('contester', 'view all', 'index.php?id={course}', null);
+    /**
+     * Define decoding rules for activity links.
+     *
+     * @return array<int, restore_decode_rule>
+     */
+    public static function define_decode_rules() {
+        return [
+            new restore_decode_rule('CONTESTERVIEWBYID', '/mod/contester/view.php?id=$1', 'course_module'),
+            new restore_decode_rule('CONTESTERVIEWBYA', '/mod/contester/view.php?a=$1', 'contester'),
+            new restore_decode_rule('CONTESTERINDEX', '/mod/contester/index.php?id=$1', 'course'),
+        ];
+    }
 
-        return $rules;
+    /**
+     * Define restore log rules for activity logs.
+     *
+     * @return array<int, restore_log_rule>
+     */
+    public static function define_restore_log_rules() {
+        return [
+            new restore_log_rule('contester', 'add', 'view.php?id={course_module}', '{contester}'),
+            new restore_log_rule('contester', 'update', 'view.php?id={course_module}', '{contester}'),
+            new restore_log_rule('contester', 'view', 'view.php?id={course_module}', '{contester}'),
+        ];
+    }
+
+    /**
+     * Define restore log rules for course-level logs.
+     *
+     * @return array<int, restore_log_rule>
+     */
+    public static function define_restore_log_rules_for_course() {
+        return [
+            new restore_log_rule('contester', 'view all', 'index.php?id={course}', null),
+        ];
     }
 }

@@ -14,23 +14,13 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/**
- * The mod_contester instance list viewed event.
- *
- * @package    mod_contester
- * @copyright  2015 Your Name <your@email.adress>
- * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */
-
 namespace mod_contester\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
- * The mod_contester instance list viewed event class.
+ * Event triggered when viewing the list of contester activities in a course.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name <your@email.adress>
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_module_instance_list_viewed extends \core\event\course_module_instance_list_viewed {

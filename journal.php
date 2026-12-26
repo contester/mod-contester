@@ -1,181 +1,277 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/// Журнал
+/**
+ * Displays the contest scoreboard/journal with batched scoring queries.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    $school_timezone = new DateTimeZone('Europe/Samara');
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    require_once("../../config.php");
-    require_once("lib.php");
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
+$groupraw = optional_param('group', '0', PARAM_ALPHANUM);
+$datetimefrom = trim(optional_param('datetime_from', '', PARAM_TEXT));
+$datetimeto = trim(optional_param('datetime_to', '', PARAM_TEXT));
+$action = optional_param('action', '', PARAM_ALPHANUMEXT);
 
-    $a   = required_param('a', PARAM_INT);  // contester ID
-    $group_value  = optional_param('group', -1, PARAM_INT);
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
 
-    $datetime_from_value = optional_param('datetime_from', NULL, PARAM_TEXT);
-    $datetime_to_value   = optional_param('datetime_to', NULL, PARAM_TEXT);
+$groupid = ($groupraw === 'none' || $groupraw === '') ? 0 : max(0, (int)$groupraw);
+$canteacher = \mod_contester\local\access::can_view_teacher_artifacts($context);
+$canrejudge = \mod_contester\local\access::can_rejudge($context);
 
-
-    if(! $contester = $DB->get_record('contester', array('id' => $a))) {
-        print_error(get_string("incorrect_contester_id", "contester"));
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $action === 'recalc_grades') {
+    if (!$canrejudge && !$canteacher) {
+        throw new \moodle_exception('accessdenied', 'mod_contester');
     }
-    if(! $course = $DB->get_record('course', array('id' => $contester->course))) {
-        print_error(get_string("misconfigured_course", "contester"));
+    require_sesskey();
+    \mod_contester\local\scoring::update_grades($contester, 0, true);
+    redirect(
+        new moodle_url('/mod/contester/journal.php', [
+            'a' => (int)$contester->id,
+            'group' => $groupid,
+            'datetime_from' => $datetimefrom,
+            'datetime_to' => $datetimeto,
+        ]),
+        get_string('gradesrecalculated', 'mod_contester'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
+$url = new moodle_url('/mod/contester/journal.php', [
+    'a' => (int)$contester->id,
+    'group' => $groupid,
+    'datetime_from' => $datetimefrom,
+    'datetime_to' => $datetimeto,
+]);
+contester_page_header($cm, $course, $contester, $context, $url, get_string('journal', 'mod_contester'), 'journal');
+
+$tz = \core_date::get_user_timezone_object();
+$datewarning = null;
+
+if ($datetimeto !== '') {
+    try {
+        $dtto = new DateTimeImmutable($datetimeto, $tz);
+    } catch (Exception $e) {
+        $dtto = (new DateTimeImmutable('now', $tz))->modify('+1 hour');
+        $datewarning = get_string('invaliddate', 'mod_contester');
     }
-    if(! $cm = get_coursemodule_from_instance('contester', $contester->id, $course->id)) {
-        print_error(get_string("incorrect_cm_id", "contester"));
+} else {
+    $dtto = (new DateTimeImmutable('now', $tz))->modify('+1 hour');
+}
+
+if ($datetimefrom !== '') {
+    try {
+        $dtfrom = new DateTimeImmutable($datetimefrom, $tz);
+    } catch (Exception $e) {
+        $dtfrom = $dtto->modify('-2 years');
+        $datewarning = get_string('invaliddate', 'mod_contester');
+    }
+} else {
+    $dtfrom = $dtto->modify('-2 years');
+}
+
+$fromuts = $dtfrom->getTimestamp();
+$touts = $dtto->getTimestamp();
+
+if ($datewarning !== null) {
+    echo $OUTPUT->notification(s($datewarning), \core\output\notification::NOTIFY_WARNING);
+}
+
+$groups = groups_get_all_groups($course->id);
+
+echo html_writer::start_tag('form', [
+    'method' => 'get',
+    'action' => (new moodle_url('/mod/contester/journal.php'))->out(false),
+    'class' => 'card card-body mb-3',
+]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+echo html_writer::start_div('row g-2 align-items-end');
+
+echo html_writer::start_div('col-md-3');
+echo html_writer::tag('label', s(get_string('group', 'mod_contester')), ['for' => 'journal-group', 'class' => 'form-label']);
+echo html_writer::start_tag('select', ['name' => 'group', 'id' => 'journal-group', 'class' => 'form-select']);
+echo html_writer::tag('option', '---', ['value' => '0'] + ($groupid === 0 ? ['selected' => 'selected'] : []));
+foreach ($groups as $grp) {
+    $attrs = ['value' => (string)(int)$grp->id];
+    if ($groupid === (int)$grp->id) {
+        $attrs['selected'] = 'selected';
+    }
+    echo html_writer::tag('option', s($grp->name), $attrs);
+}
+echo html_writer::end_tag('select');
+echo html_writer::end_div();
+
+echo html_writer::start_div('col-md-3');
+echo html_writer::tag('label', s(get_string('datefrom', 'mod_contester')), ['for' => 'datetime_from', 'class' => 'form-label']);
+echo html_writer::empty_tag('input', [
+    'type' => 'datetime-local',
+    'id' => 'datetime_from',
+    'name' => 'datetime_from',
+    'class' => 'form-control',
+    'value' => $datetimefrom,
+]);
+echo html_writer::end_div();
+
+echo html_writer::start_div('col-md-3');
+echo html_writer::tag('label', s(get_string('to', 'mod_contester')), ['for' => 'datetime_to', 'class' => 'form-label']);
+echo html_writer::empty_tag('input', [
+    'type' => 'datetime-local',
+    'id' => 'datetime_to',
+    'name' => 'datetime_to',
+    'class' => 'form-control',
+    'value' => $datetimeto,
+]);
+echo html_writer::end_div();
+
+echo html_writer::start_div('col-md-3');
+echo html_writer::tag('button', s(get_string('find', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-primary']);
+echo html_writer::end_div();
+
+echo html_writer::end_div();
+echo html_writer::end_tag('form');
+
+if ($canrejudge || $canteacher) {
+    $tbuttons = [];
+    if ($canrejudge) {
+        $rjform = html_writer::start_tag('form', [
+            'method' => 'post',
+            'action' => (new moodle_url('/mod/contester/rejudge.php'))->out(false),
+            'class' => 'd-inline',
+        ]);
+        $rjform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+        $rjform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+        $rjform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'scope', 'value' => 'contest']);
+        $rjform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'confirm', 'value' => '1']);
+        $rjform .= html_writer::tag('button', s(get_string('rejudgecontest', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-warning btn-sm']);
+        $rjform .= html_writer::end_tag('form');
+        $tbuttons[] = $rjform;
     }
 
+    $rcform = html_writer::start_tag('form', [
+        'method' => 'post',
+        'action' => (new moodle_url('/mod/contester/journal.php'))->out(false),
+        'class' => 'd-inline',
+    ]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'group', 'value' => (string)$groupid]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'datetime_from', 'value' => $datetimefrom]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'datetime_to', 'value' => $datetimeto]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'recalc_grades']);
+    $rcform .= html_writer::tag('button', s(get_string('recalcgrades', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-outline-secondary btn-sm']);
+    $rcform .= html_writer::end_tag('form');
+    $tbuttons[] = $rcform;
 
-    require_login($course->id);
+    echo html_writer::div(implode(' ', $tbuttons), 'd-flex flex-wrap gap-2 mb-3');
+}
 
+$problems = $DB->get_records_sql(
+    'SELECT p.id, pm.id AS pm_id, p.dbid, p.name
+       FROM {contester_problemmap} pm
+       JOIN {contester_problems} p ON p.id = pm.problemid
+      WHERE pm.contesterid = ?
+      ORDER BY pm.id ASC',
+    [(int)$contester->id]
+);
+$problemslist = array_values($problems);
 
-    // add_to_log($course->id, "contester", "status", "status.php?id=$cm->id", "$contester->id");
+$journal = \mod_contester\local\scoring::get_contest_journal($contester, $problemslist, $groupid, $fromuts, $touts);
 
-/// Print the page header
+if (!$journal) {
+    echo $OUTPUT->notification(get_string('nosolutions', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
+} else {
+    $table = new html_table();
+    $table->attributes['class'] = 'table table-bordered table-striped table-sm generaltable contester-journal';
 
-    $PAGE->set_url('/mod/contester/journal.php', array('a' => $contester->id));
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading($course->fullname);
-
-    $contester_url = new moodle_url('/mod/contester/view.php', array('a' => $contester->id));
-    $PAGE->navbar->add("$contester->name", $contester_url);
-
-    echo $OUTPUT->header();
-
-/// Print the main part of the page
-
-    contester_print_begin($contester->id);
-
-    $context = context_module::instance($cm->id);
-    $is_teacher = has_capability('moodle/course:viewhiddenactivities', $context);
-    $is_admin = has_capability('moodle/site:config', $context);
-
-
-    // TODO: maybe replace this selector with a call to groups_print_course_menu.
-    $grps = groups_get_all_groups($contester->course);
-
-    echo '<form name=options method="GET" action="journal.php">';
-    echo '<input type=hidden name="a" value="'. $a . '">';
-    echo '<table align="left" cellpadding="5pt"><tr><td align="right">';
-    echo get_string('group', 'contester');
-    echo '</td><td><select name="group">';
-    echo '<option value="none"'; if ($group_value == 'none') echo ' selected'; echo '>---<br>';
-    foreach($grps as $grp){
-        echo '<option value="'.$grp->id.'"'; if ($group_value == $grp->id) echo ' selected'; echo '>'.$grp->name.'<br>';
+    $head = [get_string('student', 'mod_contester')];
+    foreach ($problemslist as $pr) {
+        $head[] = html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$pr->pm_id]),
+            s($pr->name)
+        );
     }
-    echo '</select>';
+    $head[] = get_string('totalsolved', 'mod_contester');
+    $head[] = get_string('totalpoints', 'mod_contester');
+    $table->head = $head;
 
-///Select time from
-    echo '</td><td align="right">';
-    echo get_string('datefrom', 'contester');
-    echo '</td><td><input type="datetime-local" id="datetime_from" name="datetime_from" value="'
-                    .$datetime_from_value.'"/>';
+    $currentuid = (int)$USER->id;
+    foreach ($journal as $uid => $entry) {
+        $userobj = $entry['user'];
+        $studentid = (int)$uid;
+        $studentlabel = s(fullname($userobj));
+        $row = new html_table_row();
+        $row->cells[] = new html_table_cell(
+            html_writer::link(
+                new moodle_url('/user/view.php', ['id' => $studentid, 'course' => (int)$course->id]),
+                $studentlabel
+            )
+        );
 
-///Select time to
-    echo '</td><td align="right">';
-    echo get_string('to', 'contester');
-    echo '</td><td><input type="datetime-local" id="datetime_to" name="datetime_to" value="'
-                    .$datetime_to_value.'"/>';
-
-    echo '</td><td>';
-    echo '<input type=submit value="'.get_string('find', 'contester').'">';
-    echo '</td></tr></table>';
-    echo '</form>';
-
-    if ($datetime_to_value == NULL) {
-        $dt_to = new DateTime("now", $school_timezone);
-        $dt_to->modify('+1 hour');  // на всякий пожарный <- wtf
-    }
-    else {
-        $dt_to = new DateTime($datetime_to_value, $school_timezone);
-    }
-    $dateto_uts = $dt_to->getTimestamp();
-
-    if ($datetime_from_value == NULL) {
-        $dt_from = $dt_to;
-        $dt_from->modify('-2 year');
-    }
-    else {
-        $dt_from = new DateTime($datetime_from_value, $school_timezone);
-    }
-    $datefrom_uts = $dt_from->getTimestamp();
-
-    $query = "SELECT DISTINCT submits.student id, concat(u.lastname, ' ', u.firstname) fullname
-              FROM   {contester_submits} submits,
-		     {user} u
-              WHERE  u.id=submits.student
-                     AND
-                     submits.contester = ?
-                     AND
-                     submits.submitted_uts BETWEEN ? AND ?
-              ORDER  BY fullname";
-
-    $query2 = "SELECT DISTINCT gm.userid id, concat(u.lastname, ' ', u.firstname) fullname
-               FROM   {groups_members} gm, {user} u,
-                      {contester_submits} submits
-               WHERE  u.id = gm.userid
-                      AND
-                      gm.userid = submits.student
-                      AND
-                      submits.contester = ?
-                      AND
-                      gm.groupid = ?
-                      AND
-                      submits.submitted_uts BETWEEN ? AND ?
-               ORDER BY fullname";
-
-    if ($group_value == -1 || $group_value == 'none') {
-        $sts = $DB->get_records_sql($query,
-                     [$contester->id, $datefrom_uts, $dateto_uts]);
-    }
-    else {
-        $sts = $DB->get_records_sql($query2,
-                     [$contester->id, $group_value, $datefrom_uts, $dateto_uts]);
-    }
-
-
-    $query =
-	"SELECT pm.problemid id, pm.id as pid, p.name FROM {contester_problemmap} pm, {contester_problems} p
-		WHERE
-		p.id = pm.problemid AND pm.contesterid = ? ORDER BY pm.id";
-
-
-    $prs = $DB->get_records_sql($query, [$contester->id]);
-
-    $table = array();
-    echo '<p style="padding-top:20pt"><table align="left" border="1"><tr><td></td>';
-    foreach ($prs as $pr) {
-        echo "<td><a href=problem.php?pid=".$pr->pid.
-              "&a=".$contester->id.">".$pr->name."</a></td>";
-    }
-    echo '<td>'.get_string('total', 'contester').'</td>';
-    echo "</tr>\n";
-
-    if (empty($USER->id)) {
-        print_error('accessdenied', 'contester');
-    }
-    $userid = $USER->id;
-    foreach ($sts as $st) {
-        echo "<tr><td><a href=\"../../user/view.php?id=$st->id&course=$course->id\">$st->fullname</a></td>";
-        $cnt = 0;
-        foreach ($prs as $pr) {
-            if ($is_admin || $is_teacher || $st->id == $userid) {
-                $tmp = contester_get_best_submit_reference($contester->id, $st->id, $pr->id, $datefrom_uts, $dateto_uts);
+        $perproblem = is_array($entry['problems'] ?? null) ? $entry['problems'] : [];
+        $cansee = $canteacher || !empty($contester->freeview) || ($studentid === $currentuid);
+        foreach ($problemslist as $pr) {
+            $dbid = (int)$pr->dbid;
+            $agg = $perproblem[$dbid] ?? null;
+            $cell = new html_table_cell('—');
+            if (is_array($agg)) {
+                $display = (string)($agg['text'] ?? '');
+                $submitid = (int)($agg['sid'] ?? 0);
+                if (!empty($agg['pending']) && $display === '') {
+                    $display = '…';
+                } else if (!empty($agg['has_attempts']) && $display === '') {
+                    $display = 'CE';
+                }
+                if ($display !== '') {
+                    $content = ($cansee && $submitid > 0)
+                        ? html_writer::link(
+                            new moodle_url('/mod/contester/details.php', ['a' => (int)$contester->id, 'sid' => $submitid]),
+                            s($display)
+                        )
+                        : s($display);
+                    $cell = new html_table_cell($content);
+                    if (!empty($agg['correct'])) {
+                        $cell->attributes['class'] = 'table-success fw-bold';
+                    } else if (!empty($agg['attempted'])) {
+                        $cell->attributes['class'] = 'table-danger';
+                    } else if (!empty($agg['pending'])) {
+                        $cell->attributes['class'] = 'table-info';
+                    } else if (!empty($agg['has_attempts'])) {
+                        $cell->attributes['class'] = 'table-warning';
+                    }
+                }
             }
-            else {
-                $tmp = contester_get_result_without_reference($contester->id, $st->id, $pr->id, $datefrom_uts, $dateto_uts);
-            }
-            echo "<td>".$tmp."</td>";
-            if (strpos($tmp, '+') !== FALSE) ++$cnt;
+            $row->cells[] = $cell;
         }
-        echo "<td>$cnt</td>";
-        echo "</tr>\n";
+
+        $row->cells[] = new html_table_cell((string)(int)($entry['solved'] ?? 0));
+        $pts = (float)($entry['total_points'] ?? 0.0);
+        $row->cells[] = new html_table_cell(number_format($pts, 2, '.', ''));
+        $table->data[] = $row;
     }
-    echo "</table></p>";
 
+    echo html_writer::div(html_writer::table($table), 'table-responsive');
+}
 
-    contester_print_end();
-
-/// Finish the page
-
-    echo $OUTPUT->footer();
-?>
+echo $OUTPUT->footer();

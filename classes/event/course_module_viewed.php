@@ -14,35 +14,32 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/**
- * Defines the view event.
- *
- * @package    mod_contester
- * @copyright  2015 Your Name <your@email.adress>
- * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */
-
 namespace mod_contester\event;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
- * The mod_contester instance list viewed event class
- *
- * If the view mode needs to be stored as well, you may need to
- * override methods get_url() and get_legacy_log_data(), too.
+ * Event triggered when viewing a contester activity instance.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name <your@email.adress>
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_module_viewed extends \core\event\course_module_viewed {
-
     /**
-     * Initialize the event
+     * Initializes the event metadata.
+     *
+     * @return void
      */
-    protected function init() {
+    protected function init(): void {
         $this->data['objecttable'] = 'contester';
         parent::init();
+    }
+
+    /**
+     * Defines object ID mapping for backup/restore.
+     *
+     * @return array{db: string, restore: string}
+     */
+    public static function get_objectid_mapping(): array {
+        return ['db' => 'contester', 'restore' => 'contester'];
     }
 }

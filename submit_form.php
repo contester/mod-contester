@@ -1,115 +1,201 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/// Отображает форму отправки решения с выбором задачи, языка программирования
-/// программирования, и файла с исходным текстом решения.
+/**
+ * Displays and handles the solution submission form using bridge-moodle capabilities.
+ *
+ * bridge_client::create_submit inserts into mdl_contester_submits and
+ * mdl_contester_testings itself, so this page must never pre-insert.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    require('../../config.php');
-    require_once('lib.php');
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    $a   = required_param('a', PARAM_INT);       // contester ID
-    $pid = optional_param('pid', -1, PARAM_INT); // problem ID
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
+$pid = optional_param('pid', 0, PARAM_INT); // Optional contester_problemmap.id.
 
-    if(! $contester = $DB->get_record('contester', array('id' => $a))) {
-        print_error(get_string("incorrect_contester_id", "contester"));
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
+require_capability('mod/contester:submit', $context);
+
+$mappedproblems = $DB->get_records_sql(
+    'SELECT pm.id AS mapid, p.id AS problemid, p.dbid, p.name
+       FROM {contester_problemmap} pm
+       JOIN {contester_problems} p ON p.id = pm.problemid
+      WHERE pm.contesterid = ?
+      ORDER BY pm.id ASC',
+    [(int)$contester->id]
+);
+
+$problemoptions = [];
+$selecteddbid = 0;
+foreach ($mappedproblems as $mp) {
+    $problemoptions[(int)$mp->dbid] = $mp->name;
+    if ($pid > 0 && (int)$mp->mapid === $pid) {
+        $selecteddbid = (int)$mp->dbid;
     }
-    if(! $course = $DB->get_record('course', array('id' => $contester->course))) {
-        print_error(get_string("misconfigured_course", "contester"));
-    }
-    if(! $cm = get_coursemodule_from_instance('contester', $contester->id, $course->id)) {
-        print_error(get_string("incorrect_cm_id", "contester"));
-    }
+}
 
-    require_login($course->id);
+$activelangs = $DB->get_records_select('contester_languages', 'display IS NOT NULL', [], 'display ASC, name ASC');
+$langoptions = [];
+$bridgewarning = null;
 
-    $context = context_module::instance($cm->id);
-    $is_admin = has_capability('moodle/site:config', $context);
-    $is_teacher = has_capability('moodle/course:viewhiddenactivities', $context);  
-
-    //add_to_log($course->id, "contester", "view", "view.php?id=$cm->id", "$contester->id");
-
-
-/// Print the page header
-
-    if ($pid == -1) {
-        $PAGE->set_url('/mod/contester/submit_form.php', array('a' => $contester->id));
-    }
-    else {
-        $PAGE->set_url('/mod/contester/submit_form.php', array('a' => $contester->id,
-                                                               'pid' => $pid));
-    }
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-
-    $contester_url = new moodle_url('/mod/contester/view.php', array('a' => $contester->id));
-    $PAGE->navbar->add("$contester->name", $contester_url);
-
-    echo $OUTPUT->header();
-
-
-/// Print the main part of the page
-
-
-    contester_print_begin($contester->id);
-
-    echo '<form enctype="multipart/form-data" method="post" action="submit.php?a=' . $contester->id . '">';
-    echo '<table cellpadding="5"><tbody>';
-
-    if ($r = $DB->get_records_sql("
-            SELECT   *
-            FROM     {contester_problems} problems,
-                     {contester_problemmap} problemmap
-            WHERE    problemmap.problemid = problems.id
-                     AND
-                     problemmap.contesterid = ?
-            ORDER BY problemmap.id",
-            array($contester->id))) {
-    	echo '<tr><td align="right">'.get_string('problem', 'contester').":</td>";
-    	echo '<td><select name="problem" id="problemselect">';
-    	echo '<option value="-1"';
-    	if ($pid == -1)
-            echo " selected";
-    	echo ">" . get_string('chooseproblem', 'contester') . "</option>";
-
-    	foreach($r as $rr) {
-            echo '<option value="' . $rr->dbid . '"';
-            if ($pid == $rr->id)
-                echo " selected";
-            echo '>' . $rr->name . '</option>';
+try {
+    $caps = \mod_contester\local\bridge_client::from_config()->get_capabilities(false);
+    $modules = is_array($caps['modules'] ?? null) ? $caps['modules'] : [];
+    $availableids = [];
+    $availableexts = [];
+    foreach ($modules as $mod) {
+        if (empty($mod['available'])) {
+            continue;
         }
-        echo "</select></td></tr>";
-    }
-
-    if ($r = $DB->get_records_select("contester_languages", "display is not null", array(), "display")) {
-        echo '<tr><td align="right">'.get_string('prlanguage', 'contester').":</td>";
-        echo '<td><select name="lang" id="langselect">';
-        echo '<option value="-1"';
-        echo ' selected';
-        echo '>' . get_string('chooselanguage', 'contester') . '</option>';
-        foreach($r as $rr) {
-            echo '<option value="' . $rr->id . '">' . $rr->name . '</option>';
+        if (!empty($mod['lang_id'])) {
+            $availableids[(int)$mod['lang_id']] = true;
         }
-        echo '</select></td></tr>';
+        if (!empty($mod['ext'])) {
+            $availableexts[strtolower((string)$mod['ext'])] = true;
+        }
     }
 
-    $iomethodmode = $DB->get_field('contester', 'iomethodmode', array('id' => $contester->id));
-    if ($iomethodmode > 1) {
-        echo '<tr><td align="right">'.get_string('iomethodshort', 'contester').":</td>";
-        echo '<td>' . '<input type="radio" name="iomethod" value="1" checked />'.get_string('consoleioshort', 'contester').'<br />' .
-                      '<input type="radio" name="iomethod" value="0" />'.get_string('fileioshort', 'contester').'<br />' . '</td></tr>';
+    foreach ($activelangs as $lang) {
+        $lid = (int)$lang->id;
+        $ext = strtolower((string)($lang->ext ?? ''));
+        if (isset($availableids[$lid]) || ($ext !== '' && isset($availableexts[$ext]))) {
+            $langoptions[$lid] = $lang->name;
+        }
+    }
+    if (!$langoptions && $activelangs) {
+        $bridgewarning = get_string('nolanguagesavailable', 'mod_contester');
+    }
+} catch (\Throwable $e) {
+    $bridgewarning = get_string('bridgeunreachablefallback', 'mod_contester', $e->getMessage());
+    foreach ($activelangs as $lang) {
+        $langoptions[(int)$lang->id] = $lang->name;
+    }
+}
+
+$urlparams = ['a' => (int)$contester->id];
+if ($pid > 0) {
+    $urlparams['pid'] = $pid;
+}
+$url = new moodle_url('/mod/contester/submit_form.php', $urlparams);
+
+$mform = new \mod_contester\form\submit_form($url, [
+    'a' => (int)$contester->id,
+    'problems' => $problemoptions,
+    'languages' => $langoptions,
+    'iomethodmode' => (int)$contester->iomethodmode,
+    'selected_dbid' => $selecteddbid,
+]);
+
+if ($data = $mform->get_data()) {
+    $problemdbid = (int)$data->problem;
+    if (!isset($problemoptions[$problemdbid])) {
+        throw new \moodle_exception('noproblem', 'mod_contester');
     }
 
-    echo '<tr><td colspan="2" align="center">'.get_string('solution', 'contester').":</td>";
-    echo '<tr><td colspan="2"><textarea rows="20" cols="85" id="code" name="code" placeholder="' .
-         get_string('solution', 'contester').'"></textarea></td><tr>';
+    $langid = (int)$data->lang;
+    $langrecord = $DB->get_record_select('contester_languages', 'id = ? AND display IS NOT NULL', [$langid]);
+    if (!$langrecord) {
+        throw new \moodle_exception('shudchuzlang', 'mod_contester');
+    }
 
-    echo '<tr><td colspan="2" align="center"><input type="submit" value="'.get_string('submit', 'contester').'"></input></td></tr>';
-    echo '</tbody></table></form>';
+    $iomethodmode = (int)$contester->iomethodmode;
+    if ($iomethodmode < 2) {
+        $iomethod = $iomethodmode === 1 ? 1 : 0;
+    } else {
+        $iomethod = ((int)($data->iomethod ?? 1) === 0) ? 0 : 1;
+    }
 
-    contester_print_end();
+    $filebytes = $mform->get_file_content('solutionfile');
+    if ($filebytes !== false && strlen($filebytes) > 0) {
+        $source = $filebytes;
+    } else {
+        $source = (string)($data->code ?? '');
+    }
 
-/// Finish the page
+    if (trim($source) === '') {
+        throw new \moodle_exception('shudchuzcode', 'mod_contester');
+    }
 
+    if ((bool)get_config('mod_contester', 'legacy_sanitize_code')) {
+        if ($iomethod === 0) {
+            $source = str_replace('Console.Read', '//Console.Read', $source);
+        }
+        $pattern = '/system\s*\(\s*\\\\?"\s*pause\s*\\\\?"\s*\)\s*;/i';
+        $source = preg_replace($pattern, '/* system("pause"); */', $source) ?? $source;
+    }
 
-    echo $OUTPUT->footer();
+    try {
+        $resp = \mod_contester\local\bridge_client::from_config()->create_submit(
+            (int)$USER->id,
+            (int)$contester->id,
+            $problemdbid,
+            (int)$langrecord->id,
+            $source,
+            $iomethod
+        );
+    } catch (\mod_contester\local\bridge_exception $e) {
+        redirect(
+            $url,
+            $e->getMessage() . ' (HTTP ' . $e->get_http_status() . ')',
+            null,
+            \core\output\notification::NOTIFY_ERROR
+        );
+    } catch (\Throwable $e) {
+        redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+    }
 
-?>
+    $submitid = (int)($resp['submit_id'] ?? 0);
+    $event = \mod_contester\event\submission_created::create([
+        'context' => $context,
+        'objectid' => $submitid,
+        'other' => [
+            'problem_dbid' => $problemdbid,
+            'lang_id' => (int)$langrecord->id,
+            'testing_id' => (int)($resp['testing_id'] ?? 0),
+        ],
+    ]);
+    $event->add_record_snapshot('contester', $contester);
+    $event->trigger();
+
+    redirect(
+        new moodle_url('/mod/contester/details.php', ['a' => (int)$contester->id, 'sid' => $submitid]),
+        get_string('successsubmit', 'mod_contester'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
+contester_page_header($cm, $course, $contester, $context, $url, get_string('submit', 'mod_contester'), 'submit');
+
+if ($bridgewarning !== null) {
+    echo $OUTPUT->notification(s($bridgewarning), \core\output\notification::NOTIFY_WARNING);
+}
+
+if (!$problemoptions) {
+    echo $OUTPUT->notification(get_string('noproblems', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
+} else {
+    $mform->display();
+}
+
+echo $OUTPUT->footer();

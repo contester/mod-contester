@@ -1,93 +1,126 @@
 <?php
-
-/// Отображает условие задачи
-
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
-* Convert the text between $'s into html form
-*
-* @param string $s a string to convert
-*/
+ * Previews a single problem by contester_problems.id for teachers.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-?>
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    require_once("../../config.php");
-    require_once("lib.php");
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
+$pid = required_param('pid', PARAM_INT); // contester_problems.id.
 
-    global $DB;
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
 
-    $a   = required_param('a',   PARAM_INT); // Contester ID
-    $pid = required_param('pid', PARAM_INT); // ID of problem in problemmap
+if (!\mod_contester\local\access::can_manage_problems($context)) {
+    throw new \moodle_exception('accessdenied', 'mod_contester');
+}
 
-    if(! $contester = $DB->get_record('contester', array('id' => $a))) {
-        print_error(get_string("incorrect_contester_id", "contester"));
+$problem = $DB->get_record('contester_problems', ['id' => $pid], '*', MUST_EXIST);
+
+$url = new moodle_url('/mod/contester/problem_preview.php', ['a' => $contester->id, 'pid' => (int)$problem->id]);
+contester_page_header($cm, $course, $contester, $context, $url, $problem->name, 'problems');
+
+$badges = [
+    html_writer::span('dbid: ' . (int)$problem->dbid, 'badge bg-secondary text-white me-2'),
+];
+if (!empty($problem->backend_ref)) {
+    $badges[] = html_writer::span(
+        s((string)$problem->backend_ref . (!empty($problem->backend_revision) ? '@' . (int)$problem->backend_revision : '')),
+        'badge bg-info text-dark me-2'
+    );
+}
+if (!empty($problem->timelimit_ms)) {
+    $badges[] = html_writer::span(
+        s(get_string('timelimit', 'mod_contester') . ': ' . \mod_contester\local\verdict::format_time_ms((int)$problem->timelimit_ms)),
+        'badge bg-light text-dark border me-2'
+    );
+}
+if (!empty($problem->memorylimit_bytes)) {
+    $badges[] = html_writer::span(
+        s(get_string('memorylimit', 'mod_contester') . ': ' . \mod_contester\local\verdict::format_memory_bytes((int)$problem->memorylimit_bytes)),
+        'badge bg-light text-dark border me-2'
+    );
+}
+echo html_writer::div(implode(' ', $badges), 'mb-3');
+
+$actions = [
+    html_writer::link(
+        new moodle_url('/mod/contester/problems_preview.php', ['a' => $contester->id]),
+        get_string('problemlist', 'mod_contester'),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
+];
+if (\mod_contester\local\access::can_edit_problems()) {
+    $actions[] = html_writer::link(
+        new moodle_url('/mod/contester/problem_details.php', ['a' => $contester->id, 'pid' => (int)$problem->id]),
+        get_string('problemdetails', 'mod_contester'),
+        ['class' => 'btn btn-primary btn-sm']
+    );
+    $actions[] = html_writer::link(
+        new moodle_url('/mod/contester/problem_tags_details.php', ['a' => $contester->id, 'pid' => (int)$problem->id]),
+        get_string('tagsdetails', 'mod_contester'),
+        ['class' => 'btn btn-outline-primary btn-sm']
+    );
+    if (!empty($problem->backend_ref)) {
+        $syncform = html_writer::start_tag('form', [
+            'method' => 'post',
+            'action' => (new moodle_url('/mod/contester/sync_problem.php'))->out(false),
+            'class' => 'd-inline',
+        ]);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'pid', 'value' => (string)(int)$problem->id]);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'problem_url', 'value' => (string)$problem->backend_ref]);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'revision', 'value' => (string)(int)($problem->backend_revision ?? 0)]);
+        $syncform .= html_writer::tag('button', s(get_string('syncfrombridge', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-outline-info btn-sm']);
+        $syncform .= html_writer::end_tag('form');
+        $actions[] = $syncform;
     }
-    if(! $course = $DB->get_record('course', array('id' => $contester->course))) {
-        print_error(get_string("misconfigured_course", "contester"));
-    }
-    if(! $cm = get_coursemodule_from_instance('contester', $contester->id, $course->id)) {
-        print_error(get_string("incorrect_cm_id", "contester"));
-    }
+}
+echo html_writer::div(implode(' ', $actions), 'd-flex flex-wrap gap-2 mb-4');
 
-    $context = context_module::instance($cm->id);
-    $is_teacher = has_capability('moodle/course:viewhiddenactivities', $context);
-    $is_admin = has_capability('moodle/site:config', $context);
+$samples = $DB->get_records('contester_samples', ['problem_id' => (int)$problem->id], 'orderno ASC, id ASC');
+echo html_writer::div(
+    \mod_contester\local\statement_assets::render_problem_html($problem, array_values($samples), $context),
+    'contester-statement mb-4'
+);
 
-    require_login($course->id);
+$tags = $DB->get_records_sql(
+    'SELECT t.id, t.tag
+       FROM {contester_tagmap} tm
+       JOIN {contester_tags} t ON t.id = tm.tagid
+      WHERE tm.problemid = ?
+      ORDER BY t.tag ASC',
+    [(int)$problem->id]
+);
+if ($tags) {
+    $tagbadges = array_map(
+        static fn(stdClass $t): string => html_writer::span(s($t->tag), 'badge bg-light text-dark border me-1'),
+        $tags
+    );
+    echo html_writer::div(html_writer::tag('strong', s(get_string('tags', 'mod_contester')) . ': ') . implode(' ', $tagbadges), 'mb-3');
+}
 
-    //add_to_log(0, "contester", "preview", "problem_preview.php", "$pid");
-
-    if (!($is_admin || $is_teacher)) {
-    	print_error(get_string('accessdenied', 'contester'));
-    }
-
-/// Print the page header
-
-    $PAGE->set_url('/mod/contester/problem_preview.php', ['a' => $contester->id, 'pid' => $pid]);
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-
-    $contester_url = new moodle_url('/mod/contester/view.php', array('a' => $contester->id));
-    $PAGE->navbar->add("$contester->name", $contester_url);
-
-    echo $OUTPUT->header();
-
-
-/// Print the main part of the page
-
-    contester_print_begin($contester->id);
-
-    echo "<table width = 70%>";
-
-    $problem = contester_get_problem_with_samples_to_print($pid);
-    if ($problem) {
-        echo '<tr><td>';
-        echo $problem->text;
-        echo '</tr></td>';
-    }
-    else {
-        print_error(get_string('noproblem', 'contester'));
-    }
-
-    if ($is_admin) {
-        echo '<tr><td>';
-        contester_print_link_to_problem_details($contester->id, $problem->id, $problem->dbid);
-        echo '</td></tr>';
-
-        echo '<tr><td><span id=textheader>'.get_string('tags', 'contester').':</span>';
-        echo '<span id=tags>';
-        contester_show_problem_tags($problem->id);
-        contester_print_link_to_problem_tags_details($contester->id, $problem->id);
-        echo '</span></td></tr>';
-    }
-
-    echo "</table>";
-
-    contester_print_end();
-
-/// Finish the page
-
-    echo $OUTPUT->footer();
-
-?>
+echo $OUTPUT->footer();

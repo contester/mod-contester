@@ -1,95 +1,107 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/// This page prints a particular instance of contester
-/// (Replace contester with the name of your module)
+/**
+ * Saves mapped problems and contest settings for a contester instance.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    require_once("../../config.php");
-    require_once("lib.php");
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
 
-    $id = optional_param('id', 0, PARAM_INT); // Course Module ID, or
-    $a  = optional_param('a', 0, PARAM_INT);  // contester ID
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
 
-    global $DB;
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
+unset($cm, $course);
 
-    if ($id) {
-        if (! $cm = $DB->get_record("course_modules", array("id" => $id))) {
-            print_error("Course Module ID was incorrect");
-        }
+if (!\mod_contester\local\access::can_manage_problems($context)) {
+    throw new \moodle_exception('accessdenied', 'mod_contester');
+}
 
-        if (! $course = $DB->get_record("course", array("id" => $cm->course))) {
-            print_error("Course is misconfigured");
-        }
+require_sesskey();
 
-        if (! $contester = $DB->get_record("contester", array("id" => $cm->instance))) {
-            print_error("Course module is incorrect");
-        }
-
-    } else {
-        if (! $contester = $DB->get_record("contester", array("id" => $a))) {
-            print_error("Course module is incorrect");
-        }
-        if (! $course = $DB->get_record("course", array("id" => $contester->course))) {
-            print_error("Course is misconfigured");
-        }
-        if (! $cm = get_coursemodule_from_instance("contester", $contester->id, $course->id)) {
-            print_error("Course Module ID was incorrect");
-        }
+$dels = optional_param_array('probsdel', [], PARAM_INT);
+foreach ($dels as $problemid) {
+    if ($problemid > 0) {
+        $DB->delete_records('contester_problemmap', [
+            'problemid' => $problemid,
+            'contesterid' => (int)$contester->id,
+        ]);
     }
+}
 
-    require_login($course->id);
-    //add_to_log($course->id, "contester", "details", "details.php?id=$cm->id", "$contester->id");
-    $context = context_module::instance($cm->id);
-    $is_admin = has_capability('moodle/site:config', $context);
-    $is_teacher = has_capability('moodle/course:viewhiddenactivities', $context);    
+$adds = optional_param_array('probsadd', [], PARAM_INT);
+foreach ($adds as $problemid) {
+    if ($problemid <= 0) {
+        continue;
+    }
+    if (!$DB->record_exists('contester_problems', ['id' => $problemid])) {
+        continue;
+    }
+    if (!$DB->record_exists('contester_problemmap', ['problemid' => $problemid, 'contesterid' => (int)$contester->id])) {
+        $mapping = new stdClass();
+        $mapping->problemid = $problemid;
+        $mapping->contesterid = (int)$contester->id;
+        $DB->insert_record('contester_problemmap', $mapping);
+    }
+}
 
-    if (!$is_admin && !$is_teacher) print_error(get_string('accessdenied', 'contester'));
+$freeview = optional_param('freeview', 0, PARAM_INT) ? 1 : 0;
+$viewown = optional_param('viewown', 0, PARAM_INT) ? 1 : 0;
+$showchecker = optional_param('show_checker_msg', 0, PARAM_INT) ? 1 : 0;
+$iomethodmode = optional_param('iomethodmode', (int)$contester->iomethodmode, PARAM_INT);
+if ($iomethodmode < 0 || $iomethodmode > 2) {
+    $iomethodmode = 0;
+}
 
-/// Print the page header
+$allowedgrademodes = [
+    \mod_contester\local\scoring::GRADEMODE_ATTEMPT_DECAY,
+    \mod_contester\local\scoring::GRADEMODE_SOLVED_COUNT,
+    \mod_contester\local\scoring::GRADEMODE_BEST_RATIO,
+];
+$grademode = optional_param('grademode', (int)($contester->grademode ?? \mod_contester\local\scoring::GRADEMODE_ATTEMPT_DECAY), PARAM_INT);
+if (!in_array($grademode, $allowedgrademodes, true)) {
+    $grademode = \mod_contester\local\scoring::GRADEMODE_ATTEMPT_DECAY;
+}
 
-    $PAGE->set_url('/mod/contester/save_problems.php');
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-    $PAGE->navbar->add("$contester->name");
-    $PAGE->set_focuscontrol("");
-    $PAGE->set_cacheable(true);
+$update = new stdClass();
+$update->id = (int)$contester->id;
+$update->freeview = $freeview;
+$update->viewown = $viewown;
+$update->iomethodmode = $iomethodmode;
+$update->timemodified = time();
 
-/// Print the main part of the page
+$columns = $DB->get_columns('contester');
+if (isset($columns['show_checker_msg'])) {
+    $update->show_checker_msg = $showchecker;
+}
+if (isset($columns['grademode'])) {
+    $update->grademode = $grademode;
+}
 
-	$dels = optional_param('probsdel', array(), PARAM_TAGLIST);
-	foreach ($dels as $item)
-	{
-		$DB->delete_records('contester_problemmap', array('problemid'=>$item, 'contesterid'=>$a));
-	}
+$DB->update_record('contester', $update);
 
-	$adds = optional_param('probsadd', array(), PARAM_TAGLIST);
-	foreach ($adds as $item)
-	{
-		if (!$DB->get_record('contester_problemmap', array('problemid'=>$item, 'contesterid'=>$a)))
-		{
-    		$probmr = new stdClass();
-    		$probmr->problemid = $item;
-    		$probmr->contesterid = $a;
-    		$DB->insert_record('contester_problemmap', $probmr);
-    	}
-	}
-
-	$freeview = optional_param('freeview', 0, PARAM_INT);
-	$viewown = optional_param('viewown', 0, PARAM_INT);
-
-    $iomethodmode = required_param("iomethodmode", PARAM_INT);
-
-	$contester = $DB->get_record('contester', array('id' => $a));
-	$contester->freeview = $freeview;
-	$contester->viewown = $viewown;
-    $contester->iomethodmode = $iomethodmode;
-
-	$DB->update_record('contester', $contester);
-
-	redirect("problems_details.php?a=$contester->id", get_string('updatesuccess', 'contester'), 2);
-
-/// Finish the page
-    contester_print_end();
-
-    echo $OUTPUT->footer()
-
-?>
+redirect(
+    new moodle_url('/mod/contester/problems_details.php', ['a' => (int)$contester->id]),
+    get_string('updatesuccess', 'mod_contester'),
+    null,
+    \core\output\notification::NOTIFY_SUCCESS
+);

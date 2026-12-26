@@ -1,90 +1,146 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-/// This page prints a particular instance of contester
-/// (Replace contester with the name of your module)
+/**
+ * Form for adding, removing, and creating tags for a problem.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    require_once("../../config.php");
-    require_once("lib.php");
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    $id = optional_param('id', 0, PARAM_INT); // Course Module ID, or
-    $a  = optional_param('a', 0, PARAM_INT);  // contester ID
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
+$pid = required_param('pid', PARAM_INT); // contester_problems.id.
 
-    global $DB;
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
 
-    if ($id) {
-        if (! $cm = $DB->get_record("course_modules", array("id" => $id))) {
-            print_error("Course Module ID was incorrect");
-        }
+if (!\mod_contester\local\access::can_edit_problems()) {
+    throw new \moodle_exception('accessdenied', 'mod_contester');
+}
 
-        if (! $course = $DB->get_record("course", array("id" => $cm->course))) {
-            print_error("Course is misconfigured");
-        }
+$problem = $DB->get_record('contester_problems', ['id' => $pid], '*', MUST_EXIST);
 
-        if (! $contester = $DB->get_record("contester", array("id" => $cm->instance))) {
-            print_error("Course module is incorrect");
-        }
+$url = new moodle_url('/mod/contester/problem_tags_details.php', ['a' => $contester->id, 'pid' => (int)$problem->id]);
+contester_page_header(
+    $cm,
+    $course,
+    $contester,
+    $context,
+    $url,
+    get_string('tagsdetails', 'mod_contester') . ' — ' . $problem->name,
+    'problems'
+);
 
-    } else {
-        if (! $contester = $DB->get_record("contester", array("id" => $a))) {
-            print_error("Course module is incorrect");
-        }
-        if (! $course = $DB->get_record("course", array("id" => $contester->course))) {
-            print_error("Course is misconfigured");
-        }
-        if (! $cm = get_coursemodule_from_instance("contester", $contester->id, $course->id)) {
-            print_error("Course Module ID was incorrect");
-        }
+$currenttags = $DB->get_records_sql(
+    'SELECT tm.id AS mapid, t.id AS tagid, t.tag
+       FROM {contester_tagmap} tm
+       JOIN {contester_tags} t ON t.id = tm.tagid
+      WHERE tm.problemid = ?
+      ORDER BY t.tag ASC',
+    [(int)$problem->id]
+);
+
+$availabletags = $DB->get_records_sql(
+    'SELECT t.id, t.tag
+       FROM {contester_tags} t
+      WHERE t.id NOT IN (
+          SELECT tm.tagid FROM {contester_tagmap} tm WHERE tm.problemid = ?
+      )
+      ORDER BY t.tag ASC',
+    [(int)$problem->id]
+);
+
+echo html_writer::start_tag('form', [
+    'method' => 'post',
+    'action' => (new moodle_url('/mod/contester/save_problem_tags.php'))->out(false),
+    'class' => 'card card-body',
+]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
+echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'pid', 'value' => (string)(int)$problem->id]);
+
+echo html_writer::tag('h4', s(get_string('deltags', 'mod_contester')), ['class' => 'h5']);
+if (!$currenttags) {
+    echo html_writer::tag('p', s(get_string('notags', 'mod_contester')), ['class' => 'text-muted']);
+} else {
+    echo html_writer::start_div('mb-3');
+    foreach ($currenttags as $tag) {
+        echo html_writer::div(
+            html_writer::empty_tag('input', [
+                'type' => 'checkbox',
+                'name' => 'tagsdel[]',
+                'id' => 'tagdel-' . (int)$tag->mapid,
+                'value' => (string)(int)$tag->mapid,
+                'class' => 'form-check-input',
+            ]) . ' ' .
+            html_writer::tag('label', s($tag->tag), ['for' => 'tagdel-' . (int)$tag->mapid, 'class' => 'form-check-label']),
+            'form-check'
+        );
     }
+    echo html_writer::end_div();
+}
 
-    require_login($course->id);
-    //add_to_log($course->id, "contester", "details", "details.php?id=$cm->id", "$contester->id");
-    $context = context_module::instance($cm->id);
-    $is_admin = has_capability('moodle/site:config', $context);
+echo html_writer::tag('h4', s(get_string('addtags', 'mod_contester')), ['class' => 'h5 mt-2']);
+if (!$availabletags) {
+    echo html_writer::tag('p', s(get_string('notags', 'mod_contester')), ['class' => 'text-muted']);
+} else {
+    echo html_writer::start_div('mb-3');
+    foreach ($availabletags as $tag) {
+        echo html_writer::div(
+            html_writer::empty_tag('input', [
+                'type' => 'checkbox',
+                'name' => 'tagsadd[]',
+                'id' => 'tagadd-' . (int)$tag->id,
+                'value' => (string)(int)$tag->id,
+                'class' => 'form-check-input',
+            ]) . ' ' .
+            html_writer::tag('label', s($tag->tag), ['for' => 'tagadd-' . (int)$tag->id, 'class' => 'form-check-label']),
+            'form-check'
+        );
+    }
+    echo html_writer::end_div();
+}
 
-    if (!$is_admin) print_error(get_string('accessdenied', 'contester'));
-    $pid = required_param('pid', PARAM_INT);
+echo html_writer::start_div('mb-3');
+echo html_writer::tag('label', s(get_string('createnewtag', 'mod_contester')), ['for' => 'newtags', 'class' => 'form-label']);
+echo html_writer::empty_tag('input', [
+    'type' => 'text',
+    'class' => 'form-control',
+    'id' => 'newtags',
+    'name' => 'newtags',
+    'maxlength' => 255,
+    'placeholder' => get_string('createnewtag_help', 'mod_contester'),
+]);
+echo html_writer::end_div();
 
-/// Print the page header
+echo html_writer::div(
+    html_writer::tag('button', s(get_string('save', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-primary']) . ' ' .
+    html_writer::link(
+        new moodle_url('/mod/contester/problem_preview.php', ['a' => $contester->id, 'pid' => (int)$problem->id]),
+        get_string('cancel'),
+        ['class' => 'btn btn-secondary']
+    )
+);
 
-    // TODO: don't do this! call contester_problem_details as a function which builds form, return error if not found.
-    if (!$DB->record_exists('contester_problems', ['id' => $pid]))
-        print_error('No such problem!');
+echo html_writer::end_tag('form');
 
-
-    $PAGE->set_url('/mod/contester/problem_tag_details.php', array('a' => $a, 'pid' => $pid));
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-    $PAGE->navbar->add("$contester->name");
-    $PAGE->set_focuscontrol("");
-    $PAGE->set_cacheable(true);
-
-    echo $OUTPUT->header();
-
-/// Print the main part of the page
-
-	echo '<form action=save_problem_tags.php method="POST">';
-
-	echo '<span id=textheader>'.get_string('deltags', 'contester').':</span><span id=tags>';
-	contester_show_problem_tags_to_delete($pid);
-	echo '</span>';
-
-	echo '<br>';
-	echo '<br>';
-
-	echo '<span id=textheader>'.get_string('addtags', 'contester').':</span><span id=tags>';
-	contester_show_problem_tags_to_add($pid);
-	echo '</span><br />';
-
-	echo '<br>';
-
-	echo '<input type=submit value="'.get_string('save', 'contester').'">';
-	echo '<input type=hidden name="pid" value="'.$pid.'">';
-	echo '<input type=hidden name="a" value="'.$contester->id.'">';
-	echo '</form>';
-
-/// Finish the page
-    contester_print_end();
-
-    echo $OUTPUT->footer()
-
-?>
+echo $OUTPUT->footer();

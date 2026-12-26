@@ -1,22 +1,25 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="mod/contester/db" VERSION="20201105" COMMENT="XMLDB file for Moodle mod/contester"
+<XMLDB PATH="mod/contester/db" VERSION="20261226" COMMENT="XMLDB file for Moodle mod/contester"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
   <TABLES>
     <TABLE NAME="contester" COMMENT="Top level contester table to associate contests with courses">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="course" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Course contester activity belongs to"/>
-        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="name field for moodle instances"/>
-        <FIELD NAME="intro" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="General introduction of the contester activity"/>
-        <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Format of the intro field (MOODLE, HTML, MARKDOWN...)"/>
-        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="freeview" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="viewown" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false"/>
-        <FIELD NAME="iomethodmode" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="course"/>
+        <FIELD NAME="course" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Course contester activity belongs to" PREVIOUS="id" NEXT="name"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Name field for moodle instances" PREVIOUS="course" NEXT="intro"/>
+        <FIELD NAME="intro" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="General introduction of the contester activity" PREVIOUS="name" NEXT="introformat"/>
+        <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Format of the intro field (MOODLE, HTML, MARKDOWN...)" PREVIOUS="intro" NEXT="timecreated"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Creation unix timestamp" PREVIOUS="introformat" NEXT="timemodified"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last modification unix timestamp" PREVIOUS="timecreated" NEXT="description"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Legacy contest description" PREVIOUS="timemodified" NEXT="freeview"/>
+        <FIELD NAME="freeview" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Allow all viewers to see all solutions" PREVIOUS="description" NEXT="viewown"/>
+        <FIELD NAME="viewown" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Allow students to view own solutions" PREVIOUS="freeview" NEXT="iomethodmode"/>
+        <FIELD NAME="iomethodmode" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Allowed I/O method mode (0 file, 1 console, 2 both)" PREVIOUS="viewown" NEXT="grade"/>
+        <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Maximum grade or negative scale id" PREVIOUS="iomethodmode" NEXT="grademode"/>
+        <FIELD NAME="grademode" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Grading mode (0 attempt decay, 1 solved count, 2 best ratio)" PREVIOUS="grade" NEXT="show_checker_msg"/>
+        <FIELD NAME="show_checker_msg" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Show checker messages to students" PREVIOUS="grademode"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -27,10 +30,10 @@
     </TABLE>
     <TABLE NAME="contester_languages" COMMENT="Programming languages available to use">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="name" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="ext" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="display" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Language display order. If NULL, you can't select it when submitting."/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="name"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Display name of programming language" PREVIOUS="id" NEXT="ext"/>
+        <FIELD NAME="ext" TYPE="char" LENGTH="16" NOTNULL="true" SEQUENCE="false" COMMENT="Module ID / file extension" PREVIOUS="name" NEXT="display"/>
+        <FIELD NAME="display" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Language display order. If NULL, you can't select it when submitting." PREVIOUS="ext"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -39,11 +42,11 @@
         <INDEX NAME="ext" UNIQUE="true" FIELDS="ext"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="contester_problemmap" COMMENT="Defines contester">
+    <TABLE NAME="contester_problemmap" COMMENT="Maps problems into contester activity instances">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="contesterid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="problemid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="true" NEXT="contesterid"/>
+        <FIELD NAME="contesterid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Foreign key to contester.id" PREVIOUS="id" NEXT="problemid"/>
+        <FIELD NAME="problemid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Foreign key to contester_problems.id" PREVIOUS="contesterid"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -52,48 +55,56 @@
         <INDEX NAME="contesterproblem" UNIQUE="true" FIELDS="contesterid, problemid"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="contester_problems" COMMENT="Defines contester">
+    <TABLE NAME="contester_problems" COMMENT="Problem definitions and backend references">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="dbid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="input_format" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="output_format" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-      </FIELDS>
-      <KEYS>
-        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
-      </KEYS>
-    </TABLE>
-    <TABLE NAME="contester_results" COMMENT="Individual test results">
-      <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="testingid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="processed_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="result" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="test" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="timex" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="memory" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="info" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="testeroutput" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="testererror" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="testerexitcode" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="name"/>
+        <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Problem title" PREVIOUS="id" NEXT="dbid"/>
+        <FIELD NAME="dbid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="External numeric problem ID referenced by contester_submits.problem" PREVIOUS="name" NEXT="description"/>
+        <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Problem statement legend" PREVIOUS="dbid" NEXT="input_format"/>
+        <FIELD NAME="input_format" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Input specification" PREVIOUS="description" NEXT="output_format"/>
+        <FIELD NAME="output_format" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Output specification" PREVIOUS="input_format" NEXT="backend_ref"/>
+        <FIELD NAME="backend_ref" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Director problem URI (direct:// or polygon://)" PREVIOUS="output_format" NEXT="backend_revision"/>
+        <FIELD NAME="backend_revision" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Synced backend problem revision" PREVIOUS="backend_ref" NEXT="timelimit_ms"/>
+        <FIELD NAME="timelimit_ms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Time limit in milliseconds" PREVIOUS="backend_revision" NEXT="memorylimit_bytes"/>
+        <FIELD NAME="memorylimit_bytes" TYPE="int" LENGTH="15" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Memory limit in bytes" PREVIOUS="timelimit_ms" NEXT="statement_format"/>
+        <FIELD NAME="statement_format" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Moodle text format (0 FORMAT_MOODLE, 1 FORMAT_HTML, 2 FORMAT_PLAIN, 4 FORMAT_MARKDOWN)" PREVIOUS="memorylimit_bytes"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="testingt" UNIQUE="true" FIELDS="testingid, test"/>
-        <INDEX NAME="proc" UNIQUE="false" FIELDS="processed_uts"/>
+        <INDEX NAME="dbid_uix" UNIQUE="true" FIELDS="dbid"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="contester_samples" COMMENT="Defines contester">
+    <TABLE NAME="contester_results" COMMENT="Individual test results">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="problem_id" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="orderno" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="input" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="output" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="true" NEXT="testingid"/>
+        <FIELD NAME="testingid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to contester_testings.id" PREVIOUS="id" NEXT="processed_uts"/>
+        <FIELD NAME="processed_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Processing unix timestamp" PREVIOUS="testingid" NEXT="result"/>
+        <FIELD NAME="result" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Numeric verdict code" PREVIOUS="processed_uts" NEXT="test"/>
+        <FIELD NAME="test" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Test number (0 for compilation)" PREVIOUS="result" NEXT="timex"/>
+        <FIELD NAME="timex" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Execution time in milliseconds" PREVIOUS="test" NEXT="memory"/>
+        <FIELD NAME="memory" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Peak memory usage in bytes" PREVIOUS="timex" NEXT="info"/>
+        <FIELD NAME="info" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Extra numeric result info" PREVIOUS="memory" NEXT="testeroutput"/>
+        <FIELD NAME="testeroutput" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Legacy tester stdout (moved to crabfiler post-backfill)" PREVIOUS="info" NEXT="testererror"/>
+        <FIELD NAME="testererror" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Legacy tester stderr (moved to crabfiler post-backfill)" PREVIOUS="testeroutput" NEXT="testerexitcode"/>
+        <FIELD NAME="testerexitcode" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Checker process exit code" PREVIOUS="testererror"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="testingt" UNIQUE="true" FIELDS="testingid, test" NEXT="proc"/>
+        <INDEX NAME="proc" UNIQUE="false" FIELDS="processed_uts" PREVIOUS="testingt"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="contester_samples" COMMENT="Sample input/output pairs for problem statements">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="problem_id"/>
+        <FIELD NAME="problem_id" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to contester_problems.id" PREVIOUS="id" NEXT="orderno"/>
+        <FIELD NAME="orderno" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Display order of sample" PREVIOUS="problem_id" NEXT="input"/>
+        <FIELD NAME="input" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Sample input" PREVIOUS="orderno" NEXT="output"/>
+        <FIELD NAME="output" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Sample expected output" PREVIOUS="input"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -104,31 +115,37 @@
     </TABLE>
     <TABLE NAME="contester_submits" COMMENT="Submitted solutions">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="contester" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="student" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="problem" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="lang" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="iomethod" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="solution" TYPE="binary" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="submitted_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="processed" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="contester"/>
+        <FIELD NAME="contester" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to contester.id" PREVIOUS="id" NEXT="student"/>
+        <FIELD NAME="student" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to user.id" PREVIOUS="contester" NEXT="problem"/>
+        <FIELD NAME="problem" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Matches contester_problems.dbid" PREVIOUS="student" NEXT="lang"/>
+        <FIELD NAME="lang" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to contester_languages.id" PREVIOUS="problem" NEXT="iomethod"/>
+        <FIELD NAME="iomethod" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 file I/O, 1 stdio" PREVIOUS="lang" NEXT="solution"/>
+        <FIELD NAME="solution" TYPE="binary" NOTNULL="false" SEQUENCE="false" COMMENT="Legacy solution source blob (moved to crabfiler post-backfill)" PREVIOUS="iomethod" NEXT="submitted_uts"/>
+        <FIELD NAME="submitted_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Submission unix timestamp" PREVIOUS="solution" NEXT="processed"/>
+        <FIELD NAME="processed" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" COMMENT="Processing state (0 queued, 1 testing, 254 failed, 255 done)" PREVIOUS="submitted_uts" NEXT="testing_id"/>
+        <FIELD NAME="testing_id" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Latest contester_testings.id" PREVIOUS="processed" NEXT="source_size"/>
+        <FIELD NAME="source_size" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Source size in bytes" PREVIOUS="testing_id" NEXT="source_digest"/>
+        <FIELD NAME="source_digest" TYPE="char" LENGTH="128" NOTNULL="false" SEQUENCE="false" COMMENT="Source content digest" PREVIOUS="source_size"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="student" UNIQUE="false" FIELDS="student"/>
-        <INDEX NAME="contester" UNIQUE="false" FIELDS="contester"/>
-        <INDEX NAME="submitted_uts" UNIQUE="false" FIELDS="submitted_uts"/>
-        <INDEX NAME="processed" UNIQUE="false" FIELDS="processed"/>
+        <INDEX NAME="student" UNIQUE="false" FIELDS="student" NEXT="contester"/>
+        <INDEX NAME="contester" UNIQUE="false" FIELDS="contester" PREVIOUS="student" NEXT="submitted_uts"/>
+        <INDEX NAME="submitted_uts" UNIQUE="false" FIELDS="submitted_uts" PREVIOUS="contester" NEXT="processed"/>
+        <INDEX NAME="processed" UNIQUE="false" FIELDS="processed" PREVIOUS="submitted_uts" NEXT="con_stu_pro_sub_ix"/>
+        <INDEX NAME="con_stu_pro_sub_ix" UNIQUE="false" FIELDS="contester, student, problem, submitted_uts" PREVIOUS="processed" NEXT="con_pro_proc_ix"/>
+        <INDEX NAME="con_pro_proc_ix" UNIQUE="false" FIELDS="contester, problem, processed" PREVIOUS="con_stu_pro_sub_ix" NEXT="testing_id_ix"/>
+        <INDEX NAME="testing_id_ix" UNIQUE="false" FIELDS="testing_id" PREVIOUS="con_pro_proc_ix"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="contester_tagmap" COMMENT="Defines contester">
+    <TABLE NAME="contester_tagmap" COMMENT="Maps tags to problems">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="problemid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="tagid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="problemid"/>
+        <FIELD NAME="problemid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Foreign key to contester_problems.id" PREVIOUS="id" NEXT="tagid"/>
+        <FIELD NAME="tagid" TYPE="int" LENGTH="11" NOTNULL="true" SEQUENCE="false" COMMENT="Foreign key to contester_tags.id" PREVIOUS="problemid"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -137,10 +154,10 @@
         <INDEX NAME="pid" UNIQUE="true" FIELDS="problemid, tagid"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="contester_tags" COMMENT="Defines contester">
+    <TABLE NAME="contester_tags" COMMENT="Problem tags dictionary">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="tag" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="tag"/>
+        <FIELD NAME="tag" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Tag label" PREVIOUS="id"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -148,20 +165,20 @@
     </TABLE>
     <TABLE NAME="contester_testings" COMMENT="Records start/finish of individual testings of every submit">
       <FIELDS>
-        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
-        <FIELD NAME="submitid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="start_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="finish_uts" TYPE="int" LENGTH="11" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="compiled" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="taken" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="passed" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true" NEXT="submitid"/>
+        <FIELD NAME="submitid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Foreign key to contester_submits.id" PREVIOUS="id" NEXT="start_uts"/>
+        <FIELD NAME="start_uts" TYPE="int" LENGTH="11" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Testing start unix timestamp" PREVIOUS="submitid" NEXT="finish_uts"/>
+        <FIELD NAME="finish_uts" TYPE="int" LENGTH="11" NOTNULL="false" SEQUENCE="false" COMMENT="Testing finish unix timestamp" PREVIOUS="start_uts" NEXT="compiled"/>
+        <FIELD NAME="compiled" TYPE="int" LENGTH="4" NOTNULL="false" SEQUENCE="false" COMMENT="1 if compiled successfully, 0 otherwise" PREVIOUS="finish_uts" NEXT="taken"/>
+        <FIELD NAME="taken" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Number of tests executed" PREVIOUS="compiled" NEXT="passed"/>
+        <FIELD NAME="passed" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Number of tests passed" PREVIOUS="taken"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
       </KEYS>
       <INDEXES>
-        <INDEX NAME="submitid" UNIQUE="false" FIELDS="submitid"/>
-        <INDEX NAME="start_uts" UNIQUE="false" FIELDS="start_uts"/>
+        <INDEX NAME="submitid" UNIQUE="false" FIELDS="submitid" NEXT="start_uts"/>
+        <INDEX NAME="start_uts" UNIQUE="false" FIELDS="start_uts" PREVIOUS="submitid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

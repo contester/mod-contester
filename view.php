@@ -15,97 +15,135 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Prints a particular instance of contester
- *
- * You can have a rather longer description of the file as well,
- * if you like, and it can span multiple lines.
+ * Displays a particular instance of mod_contester and its mapped problems.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name
+ * @copyright  2026 SGU Contester Team
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-    require('../../config.php');
-    require_once('lib.php');
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
+require_once(__DIR__ . '/locallib.php');
 
-    $id = optional_param('id', 0, PARAM_INT); // Course module ID, or
-    $a  = optional_param('a',  0, PARAM_INT); // ...contester instance ID
+$id = optional_param('id', 0, PARAM_INT); // Course module ID, or...
+$a = optional_param('a', 0, PARAM_INT);   // ...contester instance ID.
 
-    if ($id) {
-        list ($course, $cm) = get_course_and_cm_from_cmid($id, 'contester');
-        $contester = $DB->get_record('contester', array('id'=> $cm->instance), '*', MUST_EXIST);
-    }
-    else {
-        if(! $contester = $DB->get_record('contester', array('id' => $a))) {
-            print_error(get_string("incorrect_contester_id", "contester"));
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
+
+$event = \mod_contester\event\course_module_viewed::create([
+    'objectid' => (int)$contester->id,
+    'context' => $context,
+]);
+$event->add_record_snapshot('course', $course);
+$event->add_record_snapshot('contester', $contester);
+$event->trigger();
+
+$url = new moodle_url('/mod/contester/view.php', ['id' => (int)$cm->id]);
+contester_page_header($cm, $course, $contester, $context, $url, $contester->name, 'view');
+
+if (!empty($contester->intro)) {
+    echo $OUTPUT->box(
+        format_module_intro('contester', $contester, $cm->id),
+        'generalbox mod_introbox mb-3',
+        'contesterintro'
+    );
+}
+
+$problems = $DB->get_records_sql(
+    'SELECT pm.id AS pm_id, p.id AS problemid, p.dbid, p.name, p.timelimit_ms, p.memorylimit_bytes
+       FROM {contester_problemmap} pm
+       JOIN {contester_problems} p ON p.id = pm.problemid
+      WHERE pm.contesterid = ?
+      ORDER BY pm.id ASC',
+    [(int)$contester->id]
+);
+
+if (!$problems) {
+    echo $OUTPUT->notification(get_string('noproblems', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
+} else {
+    $dbids = array_values(array_map(static fn(stdClass $p): int => (int)$p->dbid, $problems));
+    $statuses = \mod_contester\local\scoring::get_user_problem_statuses((int)$contester->id, (int)$USER->id, $dbids);
+    $cansubmit = has_capability('mod/contester:submit', $context);
+
+    $table = new html_table();
+    $table->attributes['class'] = 'table table-striped table-hover generaltable';
+    $table->head = [
+        get_string('number', 'mod_contester'),
+        get_string('name', 'mod_contester'),
+        get_string('status', 'mod_contester'),
+        get_string('action', 'mod_contester'),
+    ];
+    $table->align = ['center', 'left', 'center', 'center'];
+
+    $i = 1;
+    foreach ($problems as $problem) {
+        $dbid = (int)$problem->dbid;
+        $st = $statuses[$dbid] ?? null;
+
+        if (is_array($st)) {
+            $sid = (int)($st['sid'] ?? 0);
+            if (!empty($st['pending'])) {
+                $statuscell = html_writer::span(
+                    s(\mod_contester\local\verdict::label(\mod_contester\local\verdict::QUEUED)),
+                    \mod_contester\local\verdict::badge_class(\mod_contester\local\verdict::QUEUED)
+                );
+            } else if (!empty($st['correct'])) {
+                $statuscell = html_writer::span(
+                    s((string)($st['text'] ?? '+')),
+                    \mod_contester\local\verdict::badge_class(\mod_contester\local\verdict::ACCEPTED)
+                );
+            } else if (!empty($st['attempted'])) {
+                $statuscell = html_writer::span(
+                    s((string)($st['text'] ?? '-')),
+                    \mod_contester\local\verdict::badge_class(\mod_contester\local\verdict::WRONG_ANSWER)
+                );
+            } else if (!empty($st['has_attempts'])) {
+                $statuscell = html_writer::span(
+                    s(\mod_contester\local\verdict::label(\mod_contester\local\verdict::COMPILE_ERROR)),
+                    \mod_contester\local\verdict::badge_class(\mod_contester\local\verdict::COMPILE_ERROR)
+                );
+            } else {
+                $statuscell = html_writer::span(s(get_string('notsubmitted', 'mod_contester')), 'badge bg-light text-muted border');
+            }
+            if ($sid > 0) {
+                $statuscell = html_writer::link(
+                    new moodle_url('/mod/contester/details.php', ['a' => (int)$contester->id, 'sid' => $sid]),
+                    $statuscell
+                );
+            }
+        } else {
+            $statuscell = html_writer::span(s(get_string('notsubmitted', 'mod_contester')), 'badge bg-light text-muted border');
         }
-        if(! $course = $DB->get_record('course', array('id' => $contester->course))) {
-            print_error(get_string("misconfigured_course", "contester"));
+
+        $links = [
+            html_writer::link(
+                new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problem->pm_id]),
+                get_string('problemstatement', 'mod_contester'),
+                ['class' => 'btn btn-outline-secondary btn-sm']
+            ),
+        ];
+        if ($cansubmit) {
+            $links[] = html_writer::link(
+                new moodle_url('/mod/contester/submit_form.php', ['a' => (int)$contester->id, 'pid' => (int)$problem->pm_id]),
+                get_string('submit', 'mod_contester'),
+                ['class' => 'btn btn-primary btn-sm']
+            );
         }
-        if(! $cm = get_coursemodule_from_instance('contester', $contester->id, $course->id)) {
-            print_error(get_string("incorrect_cm_id", "contester"));
-        }
+
+        $table->data[] = [
+            (string)($i++),
+            html_writer::link(
+                new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problem->pm_id]),
+                s($problem->name)
+            ),
+            $statuscell,
+            implode(' ', $links),
+        ];
     }
 
-    require_login($course->id);
+    echo html_writer::table($table);
+}
 
-    // Print the page header.
-
-    $PAGE->set_url('/mod/contester/view.php', array('a' => $contester->id));
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading($course->fullname);
-
-    $PAGE->navbar->add("$contester->name");
-
-    /*
-     * Other things you may want to set - remove if not needed.
-     * $PAGE->set_cacheable(false);
-     * $PAGE->set_focuscontrol('some-html-id');
-     * $PAGE->add_body_class('contester-'.$somevar);
-     */
-
-    // Output starts here.
-    echo $OUTPUT->header();
-    // Conditions to show the intro can change to look for own settings or whatever.
-    if ($contester->intro) {
-        echo $OUTPUT->box(format_module_intro('contester', $contester, $cm->id), 'generalbox mod_introbox', 'contesterintro');
-    }
-
-    contester_print_begin($contester->id, $contester->name);
-
-    $problem_list = $DB->get_recordset_sql("SELECT
-	problemmap.id as id,
-	problems.name as name
-        from {contester_problems} problems,
-	{contester_problemmap} problemmap
-	WHERE problemmap.problemid=problems.id and
-        problemmap.contesterid=? order by problemmap.id", array($contester->id));
-    if ($problem_list->valid()) {
-        echo "<table width = 90% border=1 bordercolor=black cellpadding=5><tr><td>".get_string('number', 'contester').
-             "</td><td>".get_string('name','contester')."</td><td>".
-             get_string('action', 'contester')."</td></tr>";
-
-        $i = 1;
-        foreach ($problem_list as $problem) {
-            echo "<tr valign><td align=center valign=middle>".($i++)."</td><td valign=middle align=left><nobr>".
-                 $problem->name."</td><td  align=center valign=middle nobr>";
-            echo "<a href=problem.php?a={$contester->id}&pid={$problem->id}>".
-                 get_string('problemstatement', 'contester')."</a>";
-            echo "<form enctype=\"multipart/form-data\" method=\"post\" action=\"submit_form.php?pid={$problem->id}&a={$contester->id}\">";
-            echo '<table cellpadding="5"><tbody>';
-            echo '<tr><td colspan="2" align="center"><input type="submit" value="'.get_string('submit', 'contester').'"></input></td></tr>';
-            echo '</tbody></table></form>';
-            echo "</nobr></td></tr>";
-        }
-        echo "</table>";
-    }
-    else print_string('noproblems', 'contester');
-
-    $problem_list->close();
-
-    contester_print_end();
-
-// Finish the page.
-    echo $OUTPUT->footer();
-
-?>
+echo $OUTPUT->footer();

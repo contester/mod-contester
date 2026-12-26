@@ -15,76 +15,130 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Define all the backup steps that will be used by the backup_contester_activity_task
+ * Defines backup structure step for mod_contester.
  *
  * @package   mod_contester
  * @category  backup
- * @copyright 2015 Your Name <your@email.adress>
+ * @copyright 2026 SGU Contester
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-defined('MOODLE_INTERNAL') || die;
+defined('MOODLE_INTERNAL') || die();
 
 /**
- * Define the complete contester structure for backup, with file and id annotations
- *
- * @package   mod_contester
- * @category  backup
- * @copyright 2015 Your Name <your@email.adress>
- * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * Defines the complete contester structure for Moodle 2 backup.
  */
 class backup_contester_activity_structure_step extends backup_activity_structure_step {
-
     /**
-     * Defines the backup structure of the module
+     * Defines the backup structure of the activity.
      *
      * @return backup_nested_element
      */
     protected function define_structure() {
-
-        // Get know if we are including userinfo.
         $userinfo = $this->get_setting_value('userinfo');
 
-        // Define the root element describing the contester instance.
-        $contester = new backup_nested_element('contester', array('id'), array(
-            'name', 'intro', 'introformat', 'publish',
-            'showresults', 'display', 'allowupdate', 'showunanswered',
-            'limitanswers', 'timeopen', 'timeclose', 'timemodified',
-            'completionsubmit', 'showpreview', 'includeinactive'));
+        $contester = new backup_nested_element('contester', ['id'], [
+            'name',
+            'intro',
+            'introformat',
+            'timecreated',
+            'timemodified',
+            'description',
+            'freeview',
+            'viewown',
+            'iomethodmode',
+            'grade',
+            'grademode',
+            'show_checker_msg',
+        ]);
 
-        // If we had more elements, we would build the tree here.
-      
-        //$options = new backup_nested_element('options');
-        //$option = new backup_nested_element('option', array('id'), array(
-        //    'text', 'maxanswers', 'timemodified'));
-        //$answers = new backup_nested_element('answers');
-        //$answer = new backup_nested_element('answer', array('id'), array(
-        //    'userid', 'optionid', 'timemodified'));
-        // Build the tree
-        //$contester->add_child($options);
-        //$options->add_child($option);
-        //$contester->add_child($answers);
-        //$answers->add_child($answer);
+        $problemmaps = new backup_nested_element('problemmaps');
+        $problemmap = new backup_nested_element('problemmap', ['id'], [
+            'problemid',
+            'problem_dbid',
+        ]);
 
-        // Define data sources.
-        $contester->set_source_table('contester', array('id' => backup::VAR_ACTIVITYID));
-            
-        //$option->set_source_table('contester_options', array('contesterid' => backup::VAR_PARENTID), 'id ASC');
-        // All the rest of elements only happen if we are including user info
-        //if ($userinfo) {
-        //    $answer->set_source_table('contester_answers', array('contesterid' => '../../id'));
-        //}
-        
-        // Define id annotations
-        //$answer->annotate_ids('user', 'userid');             
+        $submits = new backup_nested_element('submits');
+        $submit = new backup_nested_element('submit', ['id'], [
+            'student',
+            'problem',
+            'lang',
+            'lang_ext',
+            'iomethod',
+            'submitted_uts',
+            'processed',
+            'testing_id',
+            'source_size',
+            'source_digest',
+        ]);
 
-        // If we were referring to other tables, we would annotate the relation
-        // with the element's annotate_ids() method.
+        $testings = new backup_nested_element('testings');
+        $testing = new backup_nested_element('testing', ['id'], [
+            'start_uts',
+            'finish_uts',
+            'compiled',
+            'taken',
+            'passed',
+        ]);
 
-        // Define file annotations (we do not use itemid).
+        $results = new backup_nested_element('results');
+        $result = new backup_nested_element('result', ['id'], [
+            'processed_uts',
+            'result',
+            'test',
+            'timex',
+            'memory',
+            'info',
+            'testerexitcode',
+        ]);
+
+        $contester->add_child($problemmaps);
+        $problemmaps->add_child($problemmap);
+
+        $contester->add_child($submits);
+        $submits->add_child($submit);
+        $submit->add_child($testings);
+        $testings->add_child($testing);
+        $testing->add_child($results);
+        $results->add_child($result);
+
+        $contester->set_source_table('contester', ['id' => backup::VAR_ACTIVITYID]);
+
+        $problemmap->set_source_sql(
+            'SELECT pm.id, pm.problemid, p.dbid AS problem_dbid
+               FROM {contester_problemmap} pm
+               JOIN {contester_problems} p ON p.id = pm.problemid
+              WHERE pm.contesterid = ?
+           ORDER BY pm.id ASC',
+            [backup::VAR_PARENTID]
+        );
+
+        if ($userinfo) {
+            $submit->set_source_sql(
+                'SELECT s.id,
+                        s.student,
+                        s.problem,
+                        s.lang,
+                        l.ext AS lang_ext,
+                        s.iomethod,
+                        s.submitted_uts,
+                        s.processed,
+                        s.testing_id,
+                        s.source_size,
+                        s.source_digest
+                   FROM {contester_submits} s
+              LEFT JOIN {contester_languages} l ON l.id = s.lang
+                  WHERE s.contester = ?
+               ORDER BY s.id ASC',
+                [backup::VAR_PARENTID]
+            );
+            $testing->set_source_table('contester_testings', ['submitid' => backup::VAR_PARENTID]);
+            $result->set_source_table('contester_results', ['testingid' => backup::VAR_PARENTID]);
+        }
+
+        $submit->annotate_ids('user', 'student');
         $contester->annotate_files('mod_contester', 'intro', null);
 
-        // Return the root element (contester), wrapped into standard activity structure.
         return $this->prepare_activity_structure($contester);
     }
 }

@@ -1,65 +1,116 @@
-<?PHP  // $Id: view.php,v 1.2 2006/04/29 22:19:41 skodak Exp $
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+/**
+ * Uploads a Polygon ZIP or Direct Bundle problem package to bridge-moodle and syncs it.
+ *
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester Team
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-    require_once("../../config.php");
-    require_once("lib.php");
+require_once(__DIR__ . '/../../config.php');
+require_once(__DIR__ . '/lib.php');
 
-    $id = optional_param('id', 0, PARAM_INT); // Course Module ID, or
-    $a  = optional_param('a', 0, PARAM_INT);  // contester ID
+$id = optional_param('id', 0, PARAM_INT);
+$a = optional_param('a', 0, PARAM_INT);
 
-    global $DB;
-    if ($id) {
-        if (! $cm = $DB->get_record("course_modules", array("id" => $id))) {
-            print_error("Course Module ID was incorrect");
-        }
-        if (! $course = $DB->get_record("course", array("id" => $cm->course))) {
-            print_error("Course is misconfigured");
-        }
-        if (! $contester = $DB->get_record("contester", array("id" => $cm->instance))) {
-            print_error("Course module is incorrect");
-        }
-    } else {
-        if (! $contester = $DB->get_record("contester", array("id" => $a))) {
-            print_error("Course module is incorrect");
-        }
-        if (! $course = $DB->get_record("course", array("id" => $contester->course))) {
-            print_error("Course is misconfigured");
-        }
-        if (! $cm = get_coursemodule_from_instance("contester", $contester->id, $course->id)) {
-            print_error("Course Module ID was incorrect");
-        }
+[$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
+require_login($course, true, $cm);
+unset($cm, $course, $context);
+
+if (!\mod_contester\local\access::can_edit_problems()) {
+    throw new \moodle_exception('accessdenied', 'mod_contester');
+}
+
+require_sesskey();
+
+$returnurl = new moodle_url('/mod/contester/upload_problem_form.php', ['a' => (int)$contester->id]);
+
+$slug = trim(optional_param('slug', '', PARAM_RAW_TRIMMED));
+$format = optional_param('format', 'polygon_zip', PARAM_ALPHANUMEXT);
+$specjson = trim(optional_param('spec', optional_param('spec_json', '', PARAM_RAW), PARAM_RAW));
+$language = optional_param('language', 'russian', PARAM_ALPHA);
+$forcedbid = optional_param('dbid', 0, PARAM_INT);
+
+if ($slug === '') {
+    redirect($returnurl, get_string('missingslug', 'mod_contester'), null, \core\output\notification::NOTIFY_ERROR);
+}
+if (!in_array($format, ['polygon_zip', 'direct_bundle'], true)) {
+    redirect($returnurl, get_string('invalidformat', 'mod_contester'), null, \core\output\notification::NOTIFY_ERROR);
+}
+if ($format === 'direct_bundle' && $specjson === '') {
+    redirect($returnurl, get_string('missingspec', 'mod_contester'), null, \core\output\notification::NOTIFY_ERROR);
+}
+
+$filekey = isset($_FILES['package']) ? 'package' : (isset($_FILES['definition']) ? 'definition' : '');
+if ($filekey === '' || !is_array($_FILES[$filekey])) {
+    redirect($returnurl, get_string('fileerror', 'mod_contester'), null, \core\output\notification::NOTIFY_ERROR);
+}
+
+$fileinfo = $_FILES[$filekey];
+$errcode = (int)($fileinfo['error'] ?? UPLOAD_ERR_NO_FILE);
+$tmpname = (string)($fileinfo['tmp_name'] ?? '');
+$filename = basename((string)($fileinfo['name'] ?? 'problem.zip'));
+if ($errcode !== UPLOAD_ERR_OK || !is_uploaded_file($tmpname)) {
+    redirect($returnurl, get_string('fileerror', 'mod_contester'), null, \core\output\notification::NOTIFY_ERROR);
+}
+
+try {
+    $client = \mod_contester\local\bridge_client::from_config();
+    $summary = $client->upload_problem(
+        $slug,
+        $format,
+        $tmpname,
+        $filename,
+        $format === 'direct_bundle' ? $specjson : null
+    );
+
+    $problemurl = (string)($summary['problemUrl'] ?? $summary['problem_url'] ?? $summary['url'] ?? '');
+    $revision = (int)($summary['revision'] ?? $summary['problemRevision'] ?? $summary['problem_revision'] ?? 0);
+
+    if ($problemurl === '') {
+        redirect(
+            $returnurl,
+            get_string('uploadsuccessnosync', 'mod_contester'),
+            null,
+            \core\output\notification::NOTIFY_SUCCESS
+        );
     }
-    require_login($course->id);
-    //add_to_log($course->id, "contester", "details", "details.php?id=$cm->id", "$contester->id");
-    $context = context_module::instance($cm->id);
-    $is_admin = has_capability('moodle/site:config', $context);
 
-    if (!$is_admin)
-        print_error(get_string('accessdenied', 'contester'));
+    $syncresp = $client->sync_problem($problemurl, $revision, $language, 'html');
+    $saved = \mod_contester\local\problem_sync::apply_sync_to_problem(
+        $syncresp,
+        null,
+        $forcedbid > 0 ? $forcedbid : null
+    );
+} catch (\mod_contester\local\bridge_exception $e) {
+    redirect(
+        $returnurl,
+        $e->getMessage() . ' (HTTP ' . $e->get_http_status() . ')',
+        null,
+        \core\output\notification::NOTIFY_ERROR
+    );
+} catch (\Throwable $e) {
+    redirect($returnurl, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+}
 
-/// Print the page header
-    $PAGE->set_url('/mod/contester/upload_problem.php', array('a' => $a));
-    $PAGE->set_title("$course->shortname: $contester->name");
-    $PAGE->set_heading("$course->fullname");
-    $contester_url = new moodle_url('/mod/contester/view.php', array('a' => $a));
-    $PAGE->navbar->add("$contester->name", $contester_url);
-    $PAGE->set_focuscontrol("");
-    $PAGE->set_cacheable(true);
-
-    echo $OUTPUT->header();
-
-
-/// Print the main part of the page
-
-    $temp_name = $_FILES["definition"]["tmp_name"];
-    if (!is_uploaded_file($temp_name))
-    {
-        // Handle submit error
-        print_file_upload_error($_FILES["definition"]);
-        print_error('OMFG!');
-    }
-    $text = file_get_contents($temp_name);
-    $dbid = required_param('dbid', PARAM_INT);
-    contester_parse_task($text, $dbid);
-    echo "<a href=\"upload_problem_form.php?a=".$a."\">".get_string("uploadanothertask", 'contester')."</a><br>";
-?>
+redirect(
+    new moodle_url('/mod/contester/problem_preview.php', ['a' => (int)$contester->id, 'pid' => (int)$saved->id]),
+    get_string('uploadsuccess', 'mod_contester'),
+    null,
+    \core\output\notification::NOTIFY_SUCCESS
+);

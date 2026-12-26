@@ -15,18 +15,20 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Provides code to be executed during the module uninstallation
- *
- * @see uninstall_plugin()
+ * Uninstall hook for mod_contester.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name <your@email.adress>
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+defined('MOODLE_INTERNAL') || die();
+
 /**
- * Custom uninstallation procedure
+ * Custom uninstall logic for mod_contester.
+ *
+ * @return bool
  */
-function xmldb_contester_uninstall() {
+function xmldb_contester_uninstall(): bool {
     return true;
 }

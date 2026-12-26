@@ -1,39 +1,102 @@
-#problemname{
-        font-size: x-large;
-        text-align: center;
-        font-weight: bold;
-        display: block;
-        padding-top: 16px;
+/* Styles for mod_contester v2 (Bootstrap 5 compatible) */
+
+.contester-nav {
+    margin-bottom: 1rem;
 }
-#contestname{
-	font-size: large;
-	font-weight: bold;
+
+.contester-statement {
+    line-height: 1.55;
 }
-.textheader{
-	font-size: large;
-	text-align: left;
-	font-weight: bold;
-	display: block;
-	padding-top: 16px;
-	padding-bottom: 8px;
+
+.contester-statement img {
+    max-width: 100%;
+    height: auto;
 }
-.textmedium{
-	font-size: medium;
-	font-style: italic;
+
+.contester-statement .contester-sample pre {
+    background-color: var(--bs-light, #f8f9fa);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.9rem;
 }
-#tags{
-	text-align: left;
-	display: block;
-	padding-left: 10px;
-	padding-right: 10px;
-	font-size: medium;
+
+.contester-source {
+    background-color: var(--bs-light, #f8f9fa);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.375rem;
+    padding: 1rem;
+    max-height: 70vh;
+    overflow: auto;
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    tab-size: 4;
 }
-#taglist{
-	font-size: small;
+
+.contester-artifact-pre {
+    background-color: var(--bs-light, #f8f9fa);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    max-height: 20rem;
+    overflow: auto;
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.825rem;
+    white-space: pre-wrap;
+    word-break: break-word;
 }
-#sort{
-	font-size: small;
-	text-align: right;
-	font-weight: bold;
-	padding-right: 10px;
+
+.contester-checker-inline {
+    max-height: 8rem;
+    overflow: auto;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.contester-checklist {
+    max-height: 22rem;
+    overflow-y: auto;
+}
+
+.contester-journal td,
+.contester-journal th {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.contester-journal td:first-child,
+.contester-journal th:first-child {
+    text-align: left;
+    white-space: nowrap;
+}
+
+.contester-test-details summary {
+    cursor: pointer;
+}
+
+#problemname {
+    font-size: 1.5rem;
+    text-align: center;
+    font-weight: 700;
+    display: block;
+    padding-top: 0.75rem;
+}
+
+.textheader {
+    font-size: 1.125rem;
+    text-align: left;
+    font-weight: 700;
+    display: block;
+    padding-top: 1rem;
+    padding-bottom: 0.5rem;
+}
+
+.textmedium {
+    font-size: 1rem;
+    font-style: italic;
 }

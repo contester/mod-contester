@@ -15,152 +15,95 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * This file keeps track of upgrades to the contester module
- *
- * Sometimes, changes between versions involve alterations to database
- * structures and other major things that may break installations. The upgrade
- * function in this file will attempt to perform all the necessary actions to
- * upgrade your older installation to the current version. If there's something
- * it cannot do itself, it will tell you what you need to do.  The commands in
- * here will all be database-neutral, using the functions defined in DLL libraries.
+ * Database upgrade steps for mod_contester.
  *
  * @package    mod_contester
- * @copyright  2015 Your Name
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 defined('MOODLE_INTERNAL') || die();
 
 /**
- * Execute contester upgrade from the given old version
+ * Execute contester upgrade from the given old version.
  *
  * @param int $oldversion
  * @return bool
  */
-function xmldb_contester_upgrade($oldversion) {
+function xmldb_contester_upgrade(int $oldversion): bool {
     global $DB;
 
-    $dbman = $DB->get_manager(); // Loads ddl manager and xmldb classes.
+    $dbman = $DB->get_manager();
 
-    /*
-     * And upgrade begins here. For each one, you'll need one
-     * block of code similar to the next one. Please, delete
-     * this comment lines once this file start handling proper
-     * upgrade code.
-     *
-     * if ($oldversion < YYYYMMDD00) { //New version in version.php
-     * }
-     *
-     * Lines below (this included)  MUST BE DELETED once you get the first version
-     * of your module ready to be installed. They are here only
-     * for demonstrative purposes and to show how the contester
-     * iself has been upgraded.
-     *
-     * For each upgrade block, the file contester/version.php
-     * needs to be updated . Such change allows Moodle to know
-     * that this file has to be processed.
-     *
-     * To know more about how to write correct DB upgrade scripts it's
-     * highly recommended to read information available at:
-     *   http://docs.moodle.org/en/Development:XMLDB_Documentation
-     * and to play with the XMLDB Editor (in the admin menu) and its
-     * PHP generation posibilities.
-     *
-     * First example, some fields were added to install.xml on 2007/04/01
-     */
-    if ($oldversion < 2015040100) {
-
-        // Define field course to be added to contester.
-        $table = new xmldb_table('contester');
-        $field = new xmldb_field('course', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0', 'id');
-
-        // Add field course.
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
+    if ($oldversion < 2026122600) {
+        // Add Phase 3 grading and checker message fields to contester.
+        $contestertable = new xmldb_table('contester');
+        $contesterfields = [
+            new xmldb_field('grade', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '100', 'iomethodmode'),
+            new xmldb_field('grademode', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0', 'grade'),
+            new xmldb_field('show_checker_msg', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0', 'grademode'),
+        ];
+        foreach ($contesterfields as $field) {
+            if (!$dbman->field_exists($contestertable, $field)) {
+                $dbman->add_field($contestertable, $field);
+            }
         }
 
-        // Define field intro to be added to contester.
-        $table = new xmldb_table('contester');
-        $field = new xmldb_field('intro', XMLDB_TYPE_TEXT, 'medium', null, null, null, null, 'name');
-
-        // Add field intro.
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
+        // Add backend reference and statement metadata fields to contester_problems.
+        $problemstable = new xmldb_table('contester_problems');
+        $problemsfields = [
+            new xmldb_field('backend_ref', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'output_format'),
+            new xmldb_field('backend_revision', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'backend_ref'),
+            new xmldb_field('timelimit_ms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'backend_revision'),
+            new xmldb_field('memorylimit_bytes', XMLDB_TYPE_INTEGER, '15', null, XMLDB_NOTNULL, null, '0', 'timelimit_ms'),
+            new xmldb_field('statement_format', XMLDB_TYPE_INTEGER, '4', null, XMLDB_NOTNULL, null, '0', 'memorylimit_bytes'),
+        ];
+        foreach ($problemsfields as $field) {
+            if (!$dbman->field_exists($problemstable, $field)) {
+                $dbman->add_field($problemstable, $field);
+            }
         }
 
-        // Define field introformat to be added to contester.
-        $table = new xmldb_table('contester');
-        $field = new xmldb_field('introformat', XMLDB_TYPE_INTEGER, '4', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'intro');
-
-        // Add field introformat.
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
+        $dbidindex = new xmldb_index('dbid_uix', XMLDB_INDEX_UNIQUE, ['dbid']);
+        if (!$dbman->index_exists($problemstable, $dbidindex)) {
+            $dbman->add_index($problemstable, $dbidindex);
         }
 
-        // Once we reach this point, we can store the new version and consider the module
-        // ... upgraded to the version 2007040100 so the next time this block is skipped.
-        upgrade_mod_savepoint(true, 2015040100, 'contester');
+        // Add testing_id and artifact metadata fields to contester_submits.
+        $submitstable = new xmldb_table('contester_submits');
+        $submitsfields = [
+            new xmldb_field('testing_id', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'processed'),
+            new xmldb_field('source_size', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'testing_id'),
+            new xmldb_field('source_digest', XMLDB_TYPE_CHAR, '128', null, null, null, null, 'source_size'),
+        ];
+        foreach ($submitsfields as $field) {
+            if (!$dbman->field_exists($submitstable, $field)) {
+                $dbman->add_field($submitstable, $field);
+            }
+        }
+
+        $submitsindexes = [
+            new xmldb_index('con_stu_pro_sub_ix', XMLDB_INDEX_NOTUNIQUE, ['contester', 'student', 'problem', 'submitted_uts']),
+            new xmldb_index('con_pro_proc_ix', XMLDB_INDEX_NOTUNIQUE, ['contester', 'problem', 'processed']),
+            new xmldb_index('testing_id_ix', XMLDB_INDEX_NOTUNIQUE, ['testing_id']),
+        ];
+        foreach ($submitsindexes as $index) {
+            if (!$dbman->index_exists($submitstable, $index)) {
+                $dbman->add_index($submitstable, $index);
+            }
+        }
+
+        // Backfill backend_ref for existing problems without overwriting custom refs.
+        $concat = $DB->sql_concat("'direct://school/'", $DB->sql_cast_to_char('dbid'));
+        $DB->execute(
+            "UPDATE {contester_problems} SET backend_ref = {$concat} WHERE backend_ref = '' OR backend_ref IS NULL"
+        );
+
+        // Migrate legacy img_task URLs into Moodle File API without touching grade_grades.
+        \mod_contester\local\statement_assets::migrate_legacy_img_task();
+
+        upgrade_mod_savepoint(true, 2026122600, 'contester');
     }
 
-    // Second example, some hours later, the same day 2007/04/01
-    // ... two more fields and one index were added to install.xml (note the micro increment
-    // ... "01" in the last two digits of the version).
-    if ($oldversion < 2015040101) {
-
-        // Define field timecreated to be added to contester.
-        $table = new xmldb_table('contester');
-        $field = new xmldb_field('timecreated', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'introformat');
-
-        // Add field timecreated.
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
-        }
-
-        // Define field timemodified to be added to contester.
-        $table = new xmldb_table('contester');
-        $field = new xmldb_field('timemodified', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0',
-            'timecreated');
-
-        // Add field timemodified.
-        if (!$dbman->field_exists($table, $field)) {
-            $dbman->add_field($table, $field);
-        }
-
-        // Define index course (not unique) to be added to contester.
-        $table = new xmldb_table('contester');
-        $index = new xmldb_index('courseindex', XMLDB_INDEX_NOTUNIQUE, array('course'));
-
-        // Add index to course field.
-        if (!$dbman->index_exists($table, $index)) {
-            $dbman->add_index($table, $index);
-        }
-
-        // Another save point reached.
-        upgrade_mod_savepoint(true, 2015040101, 'contester');
-    }
-
-    // Third example, the next day, 2007/04/02 (with the trailing 00),
-    // some actions were performed to install.php related with the module.
-    if ($oldversion < 2015040200) {
-
-        // Insert code here to perform some actions (same as in install.php).
-
-        upgrade_mod_savepoint(true, 2015040200, 'contester');
-    }
-
-    /*
-     * And that's all. Please, examine and understand the 3 example blocks above. Also
-     * it's interesting to look how other modules are using this script. Remember that
-     * the basic idea is to have "blocks" of code (each one being executed only once,
-     * when the module version (version.php) is updated.
-     *
-     * Lines above (this included) MUST BE DELETED once you get the first version of
-     * yout module working. Each time you need to modify something in the module (DB
-     * related, you'll raise the version and add one upgrade block here.
-     *
-     * Finally, return of upgrade result (true, all went good) to Moodle.
-     */
     return true;
 }

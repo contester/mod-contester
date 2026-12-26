@@ -15,28 +15,37 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Provides code to be executed during the module installation
+ * Post-install hook for mod_contester.
  *
- * This file replaces the legacy STATEMENTS section in db/install.xml,
- * lib.php/modulename_install() post installation hook and partially defaults.php.
- *
- * @package    mod_test
- * @copyright  2015 Your Name <your@email.adress>
+ * @package    mod_contester
+ * @copyright  2026 SGU Contester
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/**
- * Post installation procedure
- *
- * @see upgrade_plugins_modules()
- */
-function xmldb_contester_install() {
-}
+defined('MOODLE_INTERNAL') || die();
 
 /**
- * Post installation recovery procedure
+ * Seeds default programming languages only when the table is empty.
  *
- * @see upgrade_plugins_modules()
+ * @return void
  */
-function xmldb_contester_install_recovery() {
+function xmldb_contester_install(): void {
+    global $DB;
+
+    if ($DB->count_records('contester_languages') > 0) {
+        return;
+    }
+
+    $defaults = [
+        ['name' => 'C++ (g++)', 'ext' => 'g++', 'display' => 10],
+        ['name' => 'Python 3', 'ext' => 'py3', 'display' => 20],
+        ['name' => 'Java', 'ext' => 'java', 'display' => 30],
+        ['name' => 'Free Pascal', 'ext' => 'pp', 'display' => 40],
+        ['name' => 'PascalABC.NET', 'ext' => 'pascalabc', 'display' => 50],
+        ['name' => 'C#', 'ext' => 'cs', 'display' => 60],
+        ['name' => 'Visual C++', 'ext' => 'cxx', 'display' => 70],
+    ];
+    foreach ($defaults as $row) {
+        $DB->insert_record('contester_languages', (object)$row);
+    }
 }
