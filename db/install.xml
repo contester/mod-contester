@@ -63,7 +63,7 @@
         <FIELD NAME="description" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Problem statement legend" PREVIOUS="dbid" NEXT="input_format"/>
         <FIELD NAME="input_format" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Input specification" PREVIOUS="description" NEXT="output_format"/>
         <FIELD NAME="output_format" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Output specification" PREVIOUS="input_format" NEXT="backend_ref"/>
-        <FIELD NAME="backend_ref" TYPE="char" LENGTH="255" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Director problem URI (direct:// or polygon://)" PREVIOUS="output_format" NEXT="backend_revision"/>
+        <FIELD NAME="backend_ref" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Director problem URI (direct:// or polygon://)" PREVIOUS="output_format" NEXT="backend_revision"/>
         <FIELD NAME="backend_revision" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Synced backend problem revision" PREVIOUS="backend_ref" NEXT="timelimit_ms"/>
         <FIELD NAME="timelimit_ms" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Time limit in milliseconds" PREVIOUS="backend_revision" NEXT="memorylimit_bytes"/>
         <FIELD NAME="memorylimit_bytes" TYPE="int" LENGTH="15" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Memory limit in bytes" PREVIOUS="timelimit_ms" NEXT="statement_format"/>

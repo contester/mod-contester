@@ -52,7 +52,7 @@ function xmldb_contester_upgrade(int $oldversion): bool {
         // Add backend reference and statement metadata fields to contester_problems.
         $problemstable = new xmldb_table('contester_problems');
         $problemsfields = [
-            new xmldb_field('backend_ref', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'output_format'),
+            new xmldb_field('backend_ref', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'output_format'),
             new xmldb_field('backend_revision', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'backend_ref'),
             new xmldb_field('timelimit_ms', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'backend_revision'),
             new xmldb_field('memorylimit_bytes', XMLDB_TYPE_INTEGER, '15', null, XMLDB_NOTNULL, null, '0', 'timelimit_ms'),
