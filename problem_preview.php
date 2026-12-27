@@ -93,8 +93,8 @@ if (\mod_contester\local\access::can_edit_problems()) {
         $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
         $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'pid', 'value' => (string)(int)$problem->id]);
         $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'problem_url', 'value' => (string)$problem->backend_ref]);
-        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'revision', 'value' => (string)(int)($problem->backend_revision ?? 0)]);
-        $syncform .= html_writer::tag('button', s(get_string('syncfrombridge', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-outline-info btn-sm']);
+        $syncform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'revision', 'value' => '0']);
+        $syncform .= html_writer::tag('button', s(get_string('synclatest', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-outline-info btn-sm']);
         $syncform .= html_writer::end_tag('form');
         $actions[] = $syncform;
     }

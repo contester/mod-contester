@@ -70,14 +70,29 @@ $sortlinks = [
         ['class' => $sort === 1 ? 'fw-bold text-decoration-none' : '']
     ),
 ];
-echo html_writer::div(
+$toolbar = [
+    html_writer::link(
+        new moodle_url('/mod/contester/problems_details.php', ['a' => $contester->id]),
+        get_string('manageproblems', 'mod_contester'),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
     html_writer::link(
         new moodle_url('/mod/contester/problems_preview_all.php', ['a' => $contester->id, 'sort' => $sort, 'tag' => $tag]),
         get_string('problemspreviewall', 'mod_contester'),
-        ['class' => 'btn btn-outline-secondary btn-sm me-3']
-    ) .
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    ),
+];
+if (\mod_contester\local\access::can_edit_problems()) {
+    $toolbar[] = html_writer::link(
+        new moodle_url('/mod/contester/upload_problem_form.php', ['a' => $contester->id]),
+        get_string('addoruploadtask', 'mod_contester'),
+        ['class' => 'btn btn-outline-primary btn-sm']
+    );
+}
+echo html_writer::div(
+    html_writer::div(implode(' ', $toolbar), 'd-flex flex-wrap gap-2') .
     html_writer::span(s(get_string('sortby', 'mod_contester')) . ': ' . implode(' | ', $sortlinks), 'small'),
-    'mb-3'
+    'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3'
 );
 
 $orderby = $sort === 1 ? 'p.name ASC, p.dbid ASC' : 'p.dbid ASC, p.id ASC';

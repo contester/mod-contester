@@ -43,10 +43,12 @@ class upload_problem_form extends \moodleform {
         $mform->addElement('text', 'dbid', get_string('dbid', 'mod_contester'), ['size' => 12]);
         $mform->setType('dbid', PARAM_INT);
         $mform->setDefault('dbid', 0);
+        $mform->addHelpButton('dbid', 'dbid', 'mod_contester');
 
         $mform->addElement('text', 'slug', get_string('problem_slug', 'mod_contester'), ['size' => 40]);
-        $mform->setType('slug', PARAM_ALPHANUMEXT);
+        $mform->setType('slug', PARAM_RAW_TRIMMED);
         $mform->addRule('slug', null, 'required', null, 'client');
+        $mform->addHelpButton('slug', 'problem_slug', 'mod_contester');
 
         $formats = [
             'polygon_zip' => get_string('upload_format_polygon_zip', 'mod_contester'),
@@ -55,6 +57,15 @@ class upload_problem_form extends \moodleform {
         $mform->addElement('select', 'format', get_string('upload_format', 'mod_contester'), $formats);
         $mform->setType('format', PARAM_ALPHANUMEXT);
         $mform->setDefault('format', 'polygon_zip');
+        $mform->addHelpButton('format', 'upload_format', 'mod_contester');
+
+        $languages = [
+            'russian' => 'russian',
+            'english' => 'english',
+        ];
+        $mform->addElement('select', 'language', get_string('lang', 'mod_contester'), $languages);
+        $mform->setType('language', PARAM_ALPHA);
+        $mform->setDefault('language', 'russian');
 
         $mform->addElement(
             'textarea',
@@ -73,12 +84,18 @@ class upload_problem_form extends \moodleform {
             ['maxbytes' => 256 * 1024 * 1024, 'accepted_types' => ['.zip']]
         );
         $mform->addRule('package', null, 'required', null, 'client');
+        $mform->addHelpButton('package', 'defintoupload', 'mod_contester');
+
+        if (!empty($data['can_manage_problems'])) {
+            $mform->addElement('advcheckbox', 'add_to_contest', get_string('addtocontest', 'mod_contester'));
+            $mform->setDefault('add_to_contest', 1);
+        }
 
         $this->add_action_buttons(true, get_string('uploadtask', 'mod_contester'));
     }
 
     /**
-     * Validates direct_bundle JSON spec when selected.
+     * Validates slug syntax, non-negative dbid, and direct_bundle JSON spec when selected.
      *
      * @param array $data Submitted values.
      * @param array $files Uploaded files.
@@ -86,6 +103,17 @@ class upload_problem_form extends \moodleform {
      */
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
+
+        $slugcheck = \mod_contester\local\problem_ref::validate_slug((string)($data['slug'] ?? ''));
+        if (!$slugcheck['ok']) {
+            $errors['slug'] = $slugcheck['code'] === 'empty'
+                ? get_string('missingslug', 'mod_contester')
+                : \mod_contester\local\problem_ref::format_validation_error_text($slugcheck);
+        }
+
+        if ((int)($data['dbid'] ?? 0) < 0) {
+            $errors['dbid'] = get_string('err_dbid_non_negative', 'mod_contester');
+        }
 
         if (($data['format'] ?? '') === 'direct_bundle') {
             $spec = trim((string)($data['spec'] ?? ''));

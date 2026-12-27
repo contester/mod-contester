@@ -58,8 +58,12 @@ $string['attempt'] = 'Попытка';
 $string['available'] = 'Доступен';
 $string['availableproblems'] = 'Доступные задачи';
 $string['artifactsource'] = 'Источник артефакта';
+$string['addoruploadtask'] = 'Добавить / загрузить задачу';
+$string['addtocontest'] = 'Добавить в этот контест после синхронизации';
 $string['backend_ref'] = 'URL задачи в backend';
+$string['backend_ref_help'] = 'Поддерживаемые форматы: URL дескриптора Polygon https://polygon.codeforces.com/<token>/<owner>/<name> (при use_api = false), polygon://main/p/<owner>/<name> или polygon://main/<contest_id>/<letter> (при use_api = true), либо direct://<frontend>/<slug>. Необязательный суффикс @<revision> фиксирует ревизию. Не вставляйте ссылки редактора с ?problemId=.';
 $string['backend_revision'] = 'Ревизия';
+$string['backend_revision_help'] = 'Номер ревизии пакета задачи. Укажите 0, чтобы загрузить последнюю READY-ревизию из Polygon или bridge.';
 $string['checkermsg'] = 'Сообщение чекера';
 $string['chooselanguage'] = 'Выберите язык';
 $string['chooseproblem'] = 'Выберите задачу';
@@ -74,7 +78,10 @@ $string['createnewtag'] = 'Создать новые теги';
 $string['createnewtag_help'] = 'Названия тегов через запятую';
 $string['datefrom'] = 'С';
 $string['dbid'] = 'dbid';
+$string['dbid_help'] = 'Числовой внешний идентификатор задачи, сохраняемый в посылках. Оставьте 0 для новой задачи (будет назначен следующий свободный dbid) или укажите существующий dbid для обновления задачи.';
+$string['dbid_hint'] = '0 = назначить новый dbid';
 $string['defintoupload'] = 'Пакет задачи (.zip)';
+$string['defintoupload_help'] = 'Загрузите Standard- или Full-пакет Polygon (.zip с файлом problem.xml внутри) либо архив direct_bundle с JSON-спецификацией.';
 $string['deletedcontest'] = '[удалённый контест]';
 $string['deletedproblem'] = '[удалённая задача]';
 $string['deltags'] = 'Удалить теги';
@@ -106,7 +113,8 @@ $string['journal'] = 'Журнал';
 $string['lang'] = 'Язык';
 $string['legacyproblem'] = 'legacy';
 $string['limit'] = 'Лимит (0 = по умолчанию)';
-$string['linkandsync'] = 'Привязать и синхронизировать задачу из bridge';
+$string['importandsync'] = 'Импортировать / синхронизировать';
+$string['linkandsync'] = 'Импортировать или синхронизировать задачу из Polygon / bridge';
 $string['manageproblems'] = 'Управление задачами контеста';
 $string['memory'] = 'Память';
 $string['memorylimit'] = 'Ограничение памяти';
@@ -138,6 +146,10 @@ $string['points'] = 'Баллы';
 $string['prlanguage'] = 'Язык программирования';
 $string['problem'] = 'Задача';
 $string['problem_slug'] = 'Slug задачи';
+$string['problem_slug_help'] = 'Короткий идентификатор в нижнем регистре по шаблону ^[a-z0-9][a-z0-9_-]{0,63}$ (например, a-plus-b).';
+$string['problem_url_hint'] = 'URL дескриптора https://polygon.codeforces.com/<token>/<owner>/<name>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter> или direct://<frontend>/<slug>. Не вставляйте ссылки редактора с ?problemId=.';
+$string['revision_hint'] = '0 = последняя ревизия';
+$string['revision_hint_current'] = '0 = последняя; сейчас: #{$a}';
 $string['problemdetails'] = 'Редактировать';
 $string['problemlist'] = 'Список задач';
 $string['problemname'] = 'Название задачи';
@@ -175,7 +187,9 @@ $string['submit'] = 'Отправить';
 $string['submitted'] = 'Время отправки';
 $string['successsubmit'] = 'Решение успешно отправлено.';
 $string['syncfrombridge'] = 'Синхронизировать из bridge';
+$string['synclatest'] = 'Обновить до последней ревизии';
 $string['syncsuccess'] = 'Задача успешно синхронизирована из bridge.';
+$string['syncsuccessadded'] = 'Задача успешно синхронизирована из bridge и добавлена в этот контест.';
 $string['tags'] = 'Теги';
 $string['tagsdetails'] = 'Изменить теги';
 $string['teacherartifacts'] = 'Артефакты для преподавателя';
@@ -194,15 +208,18 @@ $string['totalsolved'] = 'Решено';
 $string['truncated'] = 'обрезано';
 $string['updatesuccess'] = 'Изменения внесены успешно.';
 $string['upload_format'] = 'Формат пакета';
+$string['upload_format_help'] = 'Выберите «Пакет Polygon (.zip)» для архивов из Polygon или «Direct bundle» для собственных пакетов с JSON-спецификацией.';
 $string['upload_format_direct_bundle'] = 'Direct bundle (.zip + JSON спецификация)';
 $string['upload_format_polygon_zip'] = 'Пакет Polygon (.zip)';
 $string['upload_spec_invalid_json'] = 'Спецификация должна быть корректным JSON.';
 $string['upload_spec_json'] = 'Спецификация direct_bundle (JSON)';
 $string['upload_spec_required'] = 'Для формата direct_bundle требуется JSON спецификация.';
+$string['upload_succeeded_sync_failed'] = 'Архив загружен в director под адресом {$a}, но синхронизация условия не удалась. Повторите синхронизацию этого URL в верхней форме без повторной загрузки ZIP.';
 $string['uploadanothertask'] = 'Загрузить ещё одну задачу';
 $string['uploadsuccess'] = 'Задача успешно загружена и синхронизирована.';
+$string['uploadsuccessadded'] = 'Задача успешно загружена, синхронизирована и добавлена в этот контест.';
 $string['uploadsuccessnosync'] = 'Задача загружена, но bridge не вернул URL задачи для синхронизации.';
-$string['uploadtask'] = 'Загрузить новую задачу';
+$string['uploadtask'] = 'Загрузить пакет задачи (.zip)';
 $string['viewable'] = 'все решения доступны для просмотра';
 $string['viewown'] = 'участники могут просматривать собственные решения';
 $string['viewsource'] = 'Посмотреть код';
@@ -232,6 +249,68 @@ $string['notesting'] = 'Для этого решения ещё нет запу�
 $string['shudchuzcode'] = 'Необходимо вставить текст решения или загрузить файл!';
 $string['shudchuzlang'] = 'Необходимо выбрать язык!';
 $string['shudchuzprob'] = 'Необходимо выбрать задачу!';
+$string['err_dbid_positive'] = 'dbid должен быть положительным целым числом.';
+$string['err_dbid_duplicate'] = 'dbid {$a} уже занят другой задачей.';
+$string['err_dbid_non_negative'] = 'dbid должен быть равен 0 или положительному целому числу.';
+$string['err_non_negative'] = 'Значение не может быть отрицательным.';
+$string['err_ref_empty'] = 'Укажите URL задачи.';
+$string['err_ref_too_long'] = 'URL задачи превышает ограничение 255 символов.';
+$string['err_ref_whitespace'] = 'URL задачи не должен содержать пробелы.';
+$string['err_ref_invalid_revision_suffix'] = 'Некорректный суффикс @revision. Укажите положительное целое число (например, @3) или уберите суффикс для последней ревизии.';
+$string['err_ref_polygon_editor_url'] = 'Похоже, вставлена ссылка на браузерный редактор Polygon (?problemId=, ?contestId=, ?ccid=, /edit-*, /problems или /contests). Используйте URL дескриптора задачи или polygon://main/p/<owner>/<name>.';
+$string['err_ref_polygon_contest_page_url'] = 'Это ссылка на страницу контеста Polygon (/c/<id>), а не на отдельную задачу. Используйте polygon://main/<contest_id>/<letter> или URL дескриптора задачи.';
+$string['err_ref_trailing_problem_xml'] = 'Уберите /problem.xml из конца URL задачи.';
+$string['err_ref_polygon_short_path'] = 'В URL Polygon не хватает сегментов пути. Используйте https://polygon.codeforces.com/<token>/<owner>/<name> или polygon://main/p/<owner>/<name>.';
+$string['err_ref_invalid_polygon_uri'] = 'Некорректный URI polygon://. Используйте polygon://<instance>/p/<owner>/<name> или polygon://<instance>/<contest_id>/<letter>.';
+$string['err_ref_invalid_direct_uri'] = 'Некорректный URI direct://. Используйте direct://<frontend>/<slug> (строчные латинские буквы, цифры, _ и -).';
+$string['err_ref_unsupported_scheme'] = 'Неподдерживаемая схема URL. Ссылка должна начинаться с https://, http://, polygon:// или direct://.';
+$string['err_ref_invalid_url'] = 'Некорректный формат URL задачи.';
+$string['err_ref_invalid_slug'] = 'Некорректный slug. Начинайте со строчной латинской буквы или цифры; допустимы a-z, 0-9, _ и - (до 64 символов).';
+$string['err_sync_timeout'] = 'Превышено время ожидания ответа от bridge/Polygon. Подождите немного и повторите попытку или загрузите экспортированный ZIP-пакет Polygon.';
+$string['err_sync_unreachable'] = 'Не удалось подключиться к bridge-moodle. Проверьте, что сервис работает, или обратитесь к администратору.';
+$string['err_sync_upload_too_large'] = 'Загружаемый архив превышает максимально допустимый размер. Уменьшите пакет или обратитесь к администратору.';
+$string['err_sync_rate_limited'] = 'Polygon ограничил частоту запросов (HTTP 429). Подождите 30–60 секунд и повторите попытку.';
+$string['err_sync_unknown_instance'] = 'Экземпляр Polygon из URL не настроен в director. Проверьте имя экземпляра (обычно main) или обратитесь к администратору.';
+$string['err_sync_package_not_ready'] = 'В Polygon ещё нет собранного пакета со статусом READY. Соберите Standard- или Full-пакет в Polygon, дождитесь статуса READY и повторите попытку.';
+$string['err_sync_invalid_zip'] = 'Загруженный файл не является корректным ZIP-архивом задачи или не содержит problem.xml. Экспортируйте Standard- или Full-пакет из Polygon.';
+$string['err_sync_invalid_slug'] = 'Slug задачи отклонён сервером. Используйте строчные латинские буквы, цифры, _ и - (начало с буквы или цифры, до 64 символов).';
+$string['err_sync_polygon_access_or_cloudflare'] = 'Polygon отклонил доступ, вернул HTML/страницу Cloudflare вместо XML/ZIP или не принял API-ключи. Проверьте права доступа/дескриптор в Polygon или загрузите ZIP-пакет вручную.';
+$string['err_sync_not_found_or_unshared'] = 'Задача не найдена или не расшарена для настроенной учётной записи/дескриптора Polygon. Проверьте URL и права доступа в Polygon.';
+$string['err_sync_invalid_url'] = 'Сервер отклонил формат URL задачи. Сверьте ссылку с поддерживаемыми форматами в справке ниже.';
+$string['err_sync_generic'] = 'Синхронизация задачи не удалась. Проверьте техническую деталь ниже и повторите попытку.';
+$string['warn_sync_statement_missing'] = 'Backend не вернул текст условия задачи (метаданные и примеры могли обновиться).';
+$string['warn_sync_statement_pdf_fallback'] = 'Условие получено в формате PDF и прикреплено как файл {$a}. Для отображения текста с MathJax включите HTML-условие в Polygon и пересоберите пакет.';
+$string['warn_sync_statement_binary_fallback'] = 'Условие содержало бинарные данные и прикреплено как файл {$a}.';
+$string['warn_sync_bridge_warning'] = 'Предупреждение bridge: {$a}';
+$string['polygon_guide_summary'] = 'Справка: как добавить задачу из Polygon';
+$string['polygon_guide_html'] = '<h5 class="h6">1. Прямой импорт / синхронизация из Polygon (рекомендуется)</h5>'
+    . '<p>Используйте верхнюю форму. Формат ссылки зависит от настройки director:</p>'
+    . '<ul>'
+    . '<li><strong>URL дескриптора</strong> (если <code>use_api = false</code>): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>URI задачи через API</strong> (если <code>use_api = true</code>): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>URI задачи контеста через API</strong> (если <code>use_api = true</code>): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (например, <code>polygon://main/5001/A</code>)</li>'
+    . '</ul>'
+    . '<p><strong>Не вставляйте</strong> ссылки из адресной строки редактора Polygon (с <code>?problemId=</code>, <code>?contestId=</code>, <code>?ccid=</code>), ссылки на контест <code>/c/&lt;id&gt;</code> или URL с <code>/problem.xml</code> на конце.</p>'
+    . '<h5 class="h6 mt-3">2. Что проверить в Polygon перед синхронизацией</h5>'
+    . '<ul>'
+    . '<li>Соберите <strong>Standard</strong> или <strong>Full</strong> пакет в Polygon и дождитесь статуса <strong>READY</strong>.</li>'
+    . '<li>Включите <strong>HTML</strong>-условия для русского/английского языка (PDF прикрепляется как файл для скачивания).</li>'
+    . '<li>Убедитесь, что ссылка-дескриптор действительна или задача расшарена аккаунту портала в Polygon.</li>'
+    . '</ul>'
+    . '<h5 class="h6 mt-3">3. Обновление до новой ревизии</h5>'
+    . '<p>Оставьте поле <strong>Ревизия</strong> равным <code>0</code>, чтобы получить последнюю READY-ревизию. На странице предпросмотра также доступна кнопка <strong>Обновить до последней ревизии</strong>. Для фиксации конкретной ревизии укажите её номер (или добавьте <code>@&lt;rev&gt;</code> в конец URL).</p>'
+    . '<h5 class="h6 mt-3">4. Загрузка ZIP-пакета (резервный способ)</h5>'
+    . '<p>Если Polygon недоступен или заблокирован, скачайте Standard/Full ZIP-пакет (с <code>problem.xml</code> внутри) и загрузите его во второй форме с форматом <code>polygon_zip</code> и slug в нижнем регистре (<code>a-z</code>, <code>0-9</code>, <code>_</code>, <code>-</code>).</p>'
+    . '<h5 class="h6 mt-3">5. Добавление задачи в контест</h5>'
+    . '<p>Оставьте включённым флажок <strong>Добавить в этот контест после синхронизации</strong> или подключите задачу позже на вкладке <strong>Задачи</strong>.</p>'
+    . '<h5 class="h6 mt-3">6. Частые ошибки</h5>'
+    . '<table class="table table-sm table-bordered mb-0"><thead><tr><th>Ошибка</th><th>Решение</th></tr></thead><tbody>'
+    . '<tr><td>Отклонена ссылка редактора</td><td>Используйте URL дескриптора или <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>Нет пакета READY</td><td>Соберите пакет в Polygon и дождитесь завершения сборки.</td></tr>'
+    . '<tr><td>HTTP 403 / Cloudflare / ошибка XML</td><td>Проверьте права в Polygon или загрузите ZIP-архив вручную.</td></tr>'
+    . '<tr><td>Задача не найдена / не расшарена</td><td>Проверьте owner/name и права доступа в Polygon.</td></tr>'
+    . '<tr><td>HTTP 429</td><td>Подождите 30–60 секунд и повторите попытку.</td></tr>'
+    . '</tbody></table>';
 
 // Events & tasks.
 $string['event_solution_viewed'] = 'Просмотр исходного кода решения';

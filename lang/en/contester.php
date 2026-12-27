@@ -57,8 +57,12 @@ $string['attempt'] = 'Attempt';
 $string['available'] = 'Available';
 $string['availableproblems'] = 'Available problems';
 $string['artifactsource'] = 'Artifact source';
+$string['addoruploadtask'] = 'Add / upload problem';
+$string['addtocontest'] = 'Add to this contest after syncing';
 $string['backend_ref'] = 'Backend problem URL';
+$string['backend_ref_help'] = 'Supported formats: Polygon descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name> (when API mode is off), polygon://main/p/<owner>/<name> or polygon://main/<contest_id>/<letter> (when API mode is on), or direct://<frontend>/<slug>. Optional @<revision> suffix pins a revision. Do not paste browser editor links containing ?problemId=.';
 $string['backend_revision'] = 'Revision';
+$string['backend_revision_help'] = 'Problem package revision to fetch. Use 0 to fetch the latest READY revision from Polygon or bridge.';
 $string['checkermsg'] = 'Checker message';
 $string['chooselanguage'] = 'Choose a language';
 $string['chooseproblem'] = 'Choose a problem';
@@ -73,7 +77,10 @@ $string['createnewtag'] = 'Create new tags';
 $string['createnewtag_help'] = 'Comma-separated tag names';
 $string['datefrom'] = 'From';
 $string['dbid'] = 'dbid';
+$string['dbid_help'] = 'Numeric external problem identifier stored in submissions. Leave 0 when importing a new problem to auto-assign the next free dbid, or enter an existing dbid to update that problem.';
+$string['dbid_hint'] = '0 = assign new dbid';
 $string['defintoupload'] = 'Problem package (.zip)';
+$string['defintoupload_help'] = 'Upload a Polygon Standard or Full problem package ZIP (must contain problem.xml), or a direct_bundle archive with a JSON spec.';
 $string['deletedcontest'] = '[deleted contest]';
 $string['deletedproblem'] = '[deleted problem]';
 $string['deltags'] = 'Remove tags';
@@ -105,7 +112,8 @@ $string['journal'] = 'Journal';
 $string['lang'] = 'Language';
 $string['legacyproblem'] = 'legacy';
 $string['limit'] = 'Limit (0 = default)';
-$string['linkandsync'] = 'Link and sync existing problem from bridge';
+$string['importandsync'] = 'Import / sync problem';
+$string['linkandsync'] = 'Import or sync problem from Polygon / bridge';
 $string['manageproblems'] = 'Manage contest problems';
 $string['memory'] = 'Memory';
 $string['memorylimit'] = 'Memory limit';
@@ -137,6 +145,10 @@ $string['points'] = 'Points';
 $string['prlanguage'] = 'Programming language';
 $string['problem'] = 'Problem';
 $string['problem_slug'] = 'Problem slug';
+$string['problem_slug_help'] = 'Lowercase identifier matching ^[a-z0-9][a-z0-9_-]{0,63}$ (for example a-plus-b).';
+$string['problem_url_hint'] = 'Descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter>, or direct://<frontend>/<slug>. Do not paste ?problemId= editor URLs.';
+$string['revision_hint'] = '0 = latest revision';
+$string['revision_hint_current'] = '0 = latest; current: #{$a}';
 $string['problemdetails'] = 'Edit';
 $string['problemlist'] = 'Problem list';
 $string['problemname'] = 'Problem name';
@@ -174,7 +186,9 @@ $string['submit'] = 'Submit';
 $string['submitted'] = 'Submitted';
 $string['successsubmit'] = 'Solution submitted successfully.';
 $string['syncfrombridge'] = 'Sync from bridge';
+$string['synclatest'] = 'Update to latest revision';
 $string['syncsuccess'] = 'Problem synchronized from bridge successfully.';
+$string['syncsuccessadded'] = 'Problem synchronized from bridge and added to this contest.';
 $string['tags'] = 'Tags';
 $string['tagsdetails'] = 'Edit tags';
 $string['teacherartifacts'] = 'Teacher artifacts';
@@ -193,15 +207,18 @@ $string['totalsolved'] = 'Solved';
 $string['truncated'] = 'truncated';
 $string['updatesuccess'] = 'Changes saved successfully.';
 $string['upload_format'] = 'Package format';
+$string['upload_format_help'] = 'Choose Polygon package (.zip) for archives exported from Polygon, or Direct bundle for custom packages accompanied by a JSON spec.';
 $string['upload_format_direct_bundle'] = 'Direct bundle (.zip + spec JSON)';
 $string['upload_format_polygon_zip'] = 'Polygon package (.zip)';
 $string['upload_spec_invalid_json'] = 'Spec must be valid JSON.';
 $string['upload_spec_json'] = 'Direct problem spec (JSON)';
 $string['upload_spec_required'] = 'Spec JSON is required for direct_bundle format.';
+$string['upload_succeeded_sync_failed'] = 'The archive was uploaded to director as {$a}, but statement sync failed. You can retry syncing that URL above without re-uploading the ZIP.';
 $string['uploadanothertask'] = 'Upload another problem';
 $string['uploadsuccess'] = 'Problem uploaded and synced successfully.';
+$string['uploadsuccessadded'] = 'Problem uploaded, synced, and added to this contest.';
 $string['uploadsuccessnosync'] = 'Problem uploaded, but bridge did not return a problem URL to sync.';
-$string['uploadtask'] = 'Upload problem';
+$string['uploadtask'] = 'Upload problem package (.zip)';
 $string['viewable'] = 'All solutions are viewable by everyone';
 $string['viewown'] = 'Students can view their own solutions';
 $string['viewsource'] = 'View source';
@@ -232,6 +249,68 @@ $string['notesting'] = 'No testing run exists for this submission yet.';
 $string['shudchuzcode'] = 'Please paste source code or upload a file.';
 $string['shudchuzlang'] = 'Please select a programming language.';
 $string['shudchuzprob'] = 'Please select a problem.';
+$string['err_dbid_positive'] = 'dbid must be a positive integer.';
+$string['err_dbid_duplicate'] = 'dbid {$a} is already assigned to another problem.';
+$string['err_dbid_non_negative'] = 'dbid must be 0 or a positive integer.';
+$string['err_non_negative'] = 'Value cannot be negative.';
+$string['err_ref_empty'] = 'Please enter a problem URL.';
+$string['err_ref_too_long'] = 'Problem URL exceeds the 255-character limit.';
+$string['err_ref_whitespace'] = 'Problem URL must not contain spaces or whitespace.';
+$string['err_ref_invalid_revision_suffix'] = 'Invalid @revision suffix. Use a positive integer (for example @3), or omit it for the latest revision.';
+$string['err_ref_polygon_editor_url'] = 'That looks like a Polygon browser editor link (?problemId=, ?contestId=, ?ccid=, /edit-*, /problems, or /contests). Copy the problem descriptor URL or use polygon://main/p/<owner>/<name> instead.';
+$string['err_ref_polygon_contest_page_url'] = 'That is a Polygon contest page URL (/c/<id>), not a single problem. Use polygon://main/<contest_id>/<letter> or the problem descriptor URL.';
+$string['err_ref_trailing_problem_xml'] = 'Remove the trailing /problem.xml from the problem URL.';
+$string['err_ref_polygon_short_path'] = 'Polygon URL is missing path segments. Use https://polygon.codeforces.com/<token>/<owner>/<name> or polygon://main/p/<owner>/<name>.';
+$string['err_ref_invalid_polygon_uri'] = 'Invalid polygon:// URI. Use polygon://<instance>/p/<owner>/<name> or polygon://<instance>/<contest_id>/<letter>.';
+$string['err_ref_invalid_direct_uri'] = 'Invalid direct:// URI. Use direct://<frontend>/<slug> with lowercase letters, digits, underscores, and hyphens.';
+$string['err_ref_unsupported_scheme'] = 'Unsupported URL scheme. Start the URL with https://, http://, polygon://, or direct://.';
+$string['err_ref_invalid_url'] = 'Invalid problem URL format.';
+$string['err_ref_invalid_slug'] = 'Invalid slug. Start with a lowercase letter or digit and use only a-z, 0-9, _ or - (max 64 characters).';
+$string['err_sync_timeout'] = 'The request to bridge/Polygon timed out. Wait a moment and retry, or upload the exported Polygon ZIP package instead.';
+$string['err_sync_unreachable'] = 'Could not connect to bridge-moodle. Check that the bridge service is running and contact an administrator if the problem persists.';
+$string['err_sync_upload_too_large'] = 'The uploaded archive exceeds the maximum allowed size. Export a smaller package (or contact an administrator).';
+$string['err_sync_rate_limited'] = 'Polygon rate-limited the request (HTTP 429). Wait 30–60 seconds and retry.';
+$string['err_sync_unknown_instance'] = 'The Polygon instance name in the URL is not configured in director. Verify the instance name (usually "main") or contact an administrator.';
+$string['err_sync_package_not_ready'] = 'The problem has no READY package in Polygon yet. Open the problem in Polygon, build a Standard or Full package, wait until it shows READY, and retry.';
+$string['err_sync_invalid_zip'] = 'The uploaded file is not a valid problem ZIP archive or is missing problem.xml. Export the Standard or Full package ZIP from Polygon.';
+$string['err_sync_invalid_slug'] = 'The problem slug was rejected. Use lowercase letters, digits, underscores, or hyphens starting with a letter or digit (max 64 characters).';
+$string['err_sync_polygon_access_or_cloudflare'] = 'Polygon denied access, returned an unexpected HTML/Cloudflare page instead of XML/ZIP, or rejected API credentials. Verify descriptor/sharing permissions in Polygon or upload the exported ZIP package instead.';
+$string['err_sync_not_found_or_unshared'] = 'The problem was not found or is not shared with the configured Polygon account/descriptor URL. Check the URL and access permissions in Polygon.';
+$string['err_sync_invalid_url'] = 'The backend rejected the problem URL format. Check the URL against the supported formats in the guide below.';
+$string['err_sync_generic'] = 'Problem synchronization failed. Review the technical detail below and retry.';
+$string['warn_sync_statement_missing'] = 'No statement text was returned by the backend (the problem metadata and samples may still have been updated).';
+$string['warn_sync_statement_pdf_fallback'] = 'The statement was supplied as a PDF and attached as {$a} instead of inline HTML. For inline rendering with MathJax, enable HTML statements in Polygon and rebuild the package.';
+$string['warn_sync_statement_binary_fallback'] = 'The statement contained binary data and was attached as {$a}.';
+$string['warn_sync_bridge_warning'] = 'Bridge warning: {$a}';
+$string['polygon_guide_summary'] = 'Guide: how to add a problem from Polygon';
+$string['polygon_guide_html'] = '<h5 class="h6">1. Direct import / sync from Polygon (recommended)</h5>'
+    . '<p>Use the first form on this page. Choose the URL format matching the director configuration:</p>'
+    . '<ul>'
+    . '<li><strong>Descriptor URL</strong> (when <code>use_api = false</code>): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>API problem URI</strong> (when <code>use_api = true</code>): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>API contest problem URI</strong> (when <code>use_api = true</code>): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (for example <code>polygon://main/5001/A</code>)</li>'
+    . '</ul>'
+    . '<p><strong>Do not paste</strong> Polygon browser editor URLs containing <code>?problemId=</code>, <code>?contestId=</code>, <code>?ccid=</code>, contest page links <code>/c/&lt;id&gt;</code>, or a trailing <code>/problem.xml</code>.</p>'
+    . '<h5 class="h6 mt-3">2. Polygon checklist before syncing</h5>'
+    . '<ul>'
+    . '<li>Build a <strong>Standard</strong> or <strong>Full</strong> package in Polygon and wait for status <strong>READY</strong>.</li>'
+    . '<li>Enable <strong>HTML</strong> statements for Russian/English (PDF-only statements are attached as a downloadable link).</li>'
+    . '<li>Ensure the descriptor URL is valid or the problem is shared with the portal Polygon account.</li>'
+    . '</ul>'
+    . '<h5 class="h6 mt-3">3. Updating to a newer revision</h5>'
+    . '<p>Leave <strong>Revision</strong> set to <code>0</code> to always fetch the latest READY revision. You can also click <strong>Update to latest revision</strong> on the problem preview page. To pin a specific revision, enter a positive integer (or append <code>@&lt;rev&gt;</code> to the URL).</p>'
+    . '<h5 class="h6 mt-3">4. Uploading a ZIP package (fallback)</h5>'
+    . '<p>If Polygon is blocked or unavailable, download the problem package ZIP (Standard or Full, containing <code>problem.xml</code>) from Polygon and upload it in the second form with format <code>polygon_zip</code> and a lowercase slug (<code>a-z</code>, <code>0-9</code>, <code>_</code>, <code>-</code>).</p>'
+    . '<h5 class="h6 mt-3">5. Adding the problem to a contest</h5>'
+    . '<p>Keep <strong>Add to this contest after syncing</strong> checked, or attach any existing bank problem later on the <strong>Problems</strong> tab.</p>'
+    . '<h5 class="h6 mt-3">6. Common errors</h5>'
+    . '<table class="table table-sm table-bordered mb-0"><thead><tr><th>Symptom</th><th>Fix</th></tr></thead><tbody>'
+    . '<tr><td>Editor URL rejected</td><td>Use the descriptor URL or <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>No READY package</td><td>Build the package in Polygon and wait until it completes.</td></tr>'
+    . '<tr><td>HTTP 403 / Cloudflare / XML error</td><td>Check Polygon permissions or upload the ZIP archive manually.</td></tr>'
+    . '<tr><td>Not found / not shared</td><td>Verify owner/name spelling and sharing permissions.</td></tr>'
+    . '<tr><td>HTTP 429</td><td>Wait 30–60 seconds and retry.</td></tr>'
+    . '</tbody></table>';
 
 // Events & tasks.
 $string['event_solution_viewed'] = 'Submission source viewed';
