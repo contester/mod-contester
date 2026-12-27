@@ -357,12 +357,6 @@ if ($results) {
 if ($canteacher && $selectedtesting !== null) {
     echo $OUTPUT->heading(get_string('teacherartifacts', 'mod_contester'), 4);
 
-    $fs2base = trim((string)get_config('mod_contester', 'bridge_ui_url'));
-    if ($fs2base === '') {
-        $fs2base = '/fs2';
-    }
-    $fs2archiveurl = rtrim($fs2base, '/') . '/mappings/testing/' . (int)$selectedtesting->id . '/archive';
-
     $tactions = [
         html_writer::link(
             new moodle_url('/mod/contester/artifact.php', [
@@ -385,11 +379,6 @@ if ($canteacher && $selectedtesting !== null) {
             ]),
             get_string('downloadarchive', 'mod_contester'),
             ['class' => 'btn btn-outline-primary btn-sm']
-        ),
-        html_writer::link(
-            $fs2archiveurl,
-            get_string('downloadarchivefs2', 'mod_contester'),
-            ['class' => 'btn btn-outline-info btn-sm', 'rel' => 'noopener noreferrer']
         ),
     ];
     echo html_writer::div(implode(' ', $tactions), 'd-flex flex-wrap gap-2 mb-3');

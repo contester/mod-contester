@@ -27,7 +27,6 @@ Configure under **Site administration → Plugins → Activity modules → Conte
 - `bridge_timeout`: Request timeout in seconds (default `15`).
 - `grade_ping_token`: Bearer token expected by `grade_ping.php` (`Authorization: Bearer <token>`). If unset, `grade_ping.php` fails closed with HTTP 503.
 - `frontend_id`: Expected `frontend_id` identifier matching `[moodle].frontend_id` in `bridge-moodle.toml`.
-- `bridge_ui_url`: Optional public base URL of the `bridge-moodle` troubleshooting UI (defaults to `/fs2`).
 - `legacy_sanitize_code`: Optional legacy compatibility toggle that comments out `Console.Read` (in file I/O mode) and `system("pause");`.
 
 ## Capabilities

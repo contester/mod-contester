@@ -83,7 +83,6 @@ $string['details'] = 'Подробности';
 $string['digest'] = 'SHA-256 дайджест';
 $string['download'] = 'Скачать';
 $string['downloadarchive'] = 'Скачать ZIP-архив';
-$string['downloadarchivefs2'] = 'Открыть архив в /fs2';
 $string['downloadcompiled'] = 'Скачать бинарник';
 $string['downloadsource'] = 'Скачать исходник';
 $string['exitcode'] = 'Код возврата';

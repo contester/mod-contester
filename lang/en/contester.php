@@ -82,7 +82,6 @@ $string['details'] = 'Details';
 $string['digest'] = 'SHA-256 digest';
 $string['download'] = 'Download';
 $string['downloadarchive'] = 'Download ZIP archive';
-$string['downloadarchivefs2'] = 'Open archive in /fs2';
 $string['downloadcompiled'] = 'Download compiled binary';
 $string['downloadsource'] = 'Download source';
 $string['exitcode'] = 'Exit code';
