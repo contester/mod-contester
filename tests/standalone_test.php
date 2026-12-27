@@ -266,6 +266,18 @@ assert_true(problem_ref::validate_url('polygon://main/p/owner/aplusb')['ok'], 'v
 assert_true(problem_ref::validate_url('polygon://main/5001/A')['ok'], 'valid polygon:// contest ref');
 assert_true(problem_ref::validate_url('polygon://main/p/owner/aplusb@3')['ok'], 'valid polygon:// with @rev');
 assert_true(problem_ref::validate_url('polygon://main/https://polygon.codeforces.com/tok/owner/aplusb@2')['ok'], 'valid embedded https in polygon://');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/p?problemId=12345')['ok'], 'valid https /p?problemId=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/edit-start?problemId=12345&ccid=abc')['ok'], 'valid https /edit-start?problemId=&ccid=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/problem?problemId=12345')['ok'], 'valid https /problem?problemId=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/statements?problemId=12345')['ok'], 'valid https /statements?problemId=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/packages?problemId=12345')['ok'], 'valid https /packages?problemId=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/problems?problemId=123&ccid=9')['ok'], 'valid https /problems?problemId=&ccid=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/id/12345')['ok'], 'valid https /id/<id>');
+assert_true(problem_ref::validate_url('polygon://main/id/12345')['ok'], 'valid polygon:// id/<id>');
+assert_true(problem_ref::validate_url('polygon://main/id/12345@4')['ok'], 'valid polygon:// id/<id>@rev');
+assert_true(problem_ref::validate_url('polygon://main/p?problemId=12345')['ok'], 'valid polygon:// p?problemId=');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task?xproblemId=abc')['ok'], 'xproblemId not confused with problemId');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task?foo=1&amp;problemId=abc')['ok'], 'html-escaped amp;problemId not parsed as problemId');
 assert_true(problem_ref::validate_url('direct://school/a-plus-b')['ok'], 'valid direct:// URI');
 
 assert_eq(problem_ref::validate_url('')['code'], 'empty', 'reject empty URL');
@@ -275,7 +287,11 @@ assert_eq(problem_ref::validate_url('polygon://main/p/owner/my task')['code'], '
 assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task@0')['code'], 'invalid_revision_suffix', 'reject @0');
 assert_eq(problem_ref::validate_url('polygon://main/p/owner/task@abc')['code'], 'invalid_revision_suffix', 'reject @abc');
 assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/edit-12345')['code'], 'polygon_editor_url', 'reject /edit- URL');
-assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/problems?problemId=123&ccid=9')['code'], 'polygon_editor_url', 'reject ?problemId= URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/problems')['code'], 'polygon_editor_url', 'reject /problems URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/edit-start?ccid=abc')['code'], 'polygon_editor_url', 'reject /edit-start?ccid= URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/p?problemId=abc')['code'], 'polygon_editor_url', 'reject non-numeric ?problemId=');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/id/abc')['code'], 'polygon_editor_url', 'reject non-numeric https /id/abc');
+assert_eq(problem_ref::validate_url('polygon://main/id/abc')['code'], 'polygon_editor_url', 'reject non-numeric polygon:// id/abc');
 assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/c/5001')['code'], 'polygon_contest_page_url', 'reject /c/5001 URL');
 assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/c/5001/contest.xml')['code'], 'polygon_contest_page_url', 'reject /c/5001/contest.xml');
 assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task/problem.xml')['code'], 'trailing_problem_xml', 'reject trailing problem.xml');
@@ -304,6 +320,8 @@ assert_eq(problem_ref::classify_bridge_error(502, 'problem has no READY package'
 assert_eq(problem_ref::classify_bridge_error(400, 'archive does not contain problem.xml', 0, true)['code'], 'invalid_zip', 'classify missing problem.xml');
 assert_eq(problem_ref::classify_bridge_error(502, 'file is not a valid zip', 0, true)['code'], 'invalid_zip', 'classify upload invalid zip');
 assert_eq(problem_ref::classify_bridge_error(400, 'invalid problem slug "Bad"', 0, true)['code'], 'invalid_slug', 'classify invalid slug');
+assert_eq(problem_ref::classify_bridge_error(409, 'problem reference requires Polygon API credentials')['code'], 'api_required', 'classify 409 api_required');
+assert_eq(problem_ref::classify_bridge_error(502, 'legacy failed (HTTP 403 forbidden); API fallback failed: problem 123 has no READY package')['code'], 'package_not_ready', 'classify hybrid fallback package_not_ready');
 assert_eq(problem_ref::classify_bridge_error(403, 'forbidden')['code'], 'polygon_access_or_cloudflare', 'classify 403');
 assert_eq(problem_ref::classify_bridge_error(502, 'failed to parse problem xml: syntax error')['code'], 'polygon_access_or_cloudflare', 'classify XML syntax error (Cloudflare)');
 assert_eq(problem_ref::classify_bridge_error(502, 'response is not a zip', 0, false)['code'], 'polygon_access_or_cloudflare', 'classify sync non-zip (Cloudflare)');

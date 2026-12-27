@@ -61,7 +61,7 @@ $string['artifactsource'] = 'Источник артефакта';
 $string['addoruploadtask'] = 'Добавить / загрузить задачу';
 $string['addtocontest'] = 'Добавить в этот контест после синхронизации';
 $string['backend_ref'] = 'URL задачи в backend';
-$string['backend_ref_help'] = 'Поддерживаемые форматы: URL дескриптора Polygon https://polygon.codeforces.com/<token>/<owner>/<name> (при use_api = false), polygon://main/p/<owner>/<name> или polygon://main/<contest_id>/<letter> (при use_api = true), либо direct://<frontend>/<slug>. Необязательный суффикс @<revision> фиксирует ревизию. Не вставляйте ссылки редактора с ?problemId=.';
+$string['backend_ref_help'] = 'Поддерживаемые форматы: URL дескриптора Polygon https://polygon.codeforces.com/<token>/<owner>/<name> (режим legacy/гибридный), ссылка из браузера Polygon с ?problemId=<id>, polygon://main/id/<id>, polygon://main/p/<owner>/<name> или polygon://main/<contest_id>/<letter> (при настроенных api_key/api_secret в director, включая гибридный режим), либо direct://<frontend>/<slug>. Необязательный суффикс @<revision> фиксирует ревизию.';
 $string['backend_revision'] = 'Ревизия';
 $string['backend_revision_help'] = 'Номер ревизии пакета задачи. Укажите 0, чтобы загрузить последнюю READY-ревизию из Polygon или bridge.';
 $string['checkermsg'] = 'Сообщение чекера';
@@ -147,7 +147,7 @@ $string['prlanguage'] = 'Язык программирования';
 $string['problem'] = 'Задача';
 $string['problem_slug'] = 'Slug задачи';
 $string['problem_slug_help'] = 'Короткий идентификатор в нижнем регистре по шаблону ^[a-z0-9][a-z0-9_-]{0,63}$ (например, a-plus-b).';
-$string['problem_url_hint'] = 'URL дескриптора https://polygon.codeforces.com/<token>/<owner>/<name>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter> или direct://<frontend>/<slug>. Не вставляйте ссылки редактора с ?problemId=.';
+$string['problem_url_hint'] = 'URL дескриптора https://polygon.codeforces.com/<token>/<owner>/<name>, ссылка Polygon с ?problemId=<id>, polygon://main/id/<id>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter> или direct://<frontend>/<slug>. Форматы через API требуют api_key/api_secret в director (режим API или гибридный).';
 $string['revision_hint'] = '0 = последняя ревизия';
 $string['revision_hint_current'] = '0 = последняя; сейчас: #{$a}';
 $string['problemdetails'] = 'Редактировать';
@@ -257,10 +257,10 @@ $string['err_ref_empty'] = 'Укажите URL задачи.';
 $string['err_ref_too_long'] = 'URL задачи превышает ограничение 255 символов.';
 $string['err_ref_whitespace'] = 'URL задачи не должен содержать пробелы.';
 $string['err_ref_invalid_revision_suffix'] = 'Некорректный суффикс @revision. Укажите положительное целое число (например, @3) или уберите суффикс для последней ревизии.';
-$string['err_ref_polygon_editor_url'] = 'Похоже, вставлена ссылка на браузерный редактор Polygon (?problemId=, ?contestId=, ?ccid=, /edit-*, /problems или /contests). Используйте URL дескриптора задачи или polygon://main/p/<owner>/<name>.';
+$string['err_ref_polygon_editor_url'] = 'Похоже, вставлена ссылка на браузерный редактор Polygon без корректного числового problemId (?contestId=, ?ccid=, /edit-*, /problems или /contests). Скопируйте ссылку с ?problemId=<id> либо используйте polygon://main/id/<id>, polygon://main/p/<owner>/<name> или полный URL дескриптора.';
 $string['err_ref_polygon_contest_page_url'] = 'Это ссылка на страницу контеста Polygon (/c/<id>), а не на отдельную задачу. Используйте polygon://main/<contest_id>/<letter> или URL дескриптора задачи.';
 $string['err_ref_trailing_problem_xml'] = 'Уберите /problem.xml из конца URL задачи.';
-$string['err_ref_polygon_short_path'] = 'В URL Polygon не хватает сегментов пути. Используйте https://polygon.codeforces.com/<token>/<owner>/<name> или polygon://main/p/<owner>/<name>.';
+$string['err_ref_polygon_short_path'] = 'В URL Polygon не хватает сегментов пути. Используйте https://polygon.codeforces.com/<token>/<owner>/<name>, ссылку с ?problemId=<id>, polygon://main/id/<id> или polygon://main/p/<owner>/<name>.';
 $string['err_ref_invalid_polygon_uri'] = 'Некорректный URI polygon://. Используйте polygon://<instance>/p/<owner>/<name> или polygon://<instance>/<contest_id>/<letter>.';
 $string['err_ref_invalid_direct_uri'] = 'Некорректный URI direct://. Используйте direct://<frontend>/<slug> (строчные латинские буквы, цифры, _ и -).';
 $string['err_ref_unsupported_scheme'] = 'Неподдерживаемая схема URL. Ссылка должна начинаться с https://, http://, polygon:// или direct://.';
@@ -274,6 +274,7 @@ $string['err_sync_unknown_instance'] = 'Экземпляр Polygon из URL не
 $string['err_sync_package_not_ready'] = 'В Polygon ещё нет собранного пакета со статусом READY. Соберите Standard- или Full-пакет в Polygon, дождитесь статуса READY и повторите попытку.';
 $string['err_sync_invalid_zip'] = 'Загруженный файл не является корректным ZIP-архивом задачи или не содержит problem.xml. Экспортируйте Standard- или Full-пакет из Polygon.';
 $string['err_sync_invalid_slug'] = 'Slug задачи отклонён сервером. Используйте строчные латинские буквы, цифры, _ и - (начало с буквы или цифры, до 64 символов).';
+$string['err_sync_api_required'] = 'Импорт по problemId или /p/<owner>/<name> требует настроенных ключей Polygon API (api_key и api_secret) в director.toml (гибридный режим или режим API). Либо используйте полный URL дескриптора или загрузите экспортированный ZIP-пакет Polygon.';
 $string['err_sync_polygon_access_or_cloudflare'] = 'Polygon отклонил доступ, вернул HTML/страницу Cloudflare вместо XML/ZIP или не принял API-ключи. Проверьте права доступа/дескриптор в Polygon или загрузите ZIP-пакет вручную.';
 $string['err_sync_not_found_or_unshared'] = 'Задача не найдена или не расшарена для настроенной учётной записи/дескриптора Polygon. Проверьте URL и права доступа в Polygon.';
 $string['err_sync_invalid_url'] = 'Сервер отклонил формат URL задачи. Сверьте ссылку с поддерживаемыми форматами в справке ниже.';
@@ -284,13 +285,16 @@ $string['warn_sync_statement_binary_fallback'] = 'Условие содержа�
 $string['warn_sync_bridge_warning'] = 'Предупреждение bridge: {$a}';
 $string['polygon_guide_summary'] = 'Справка: как добавить задачу из Polygon';
 $string['polygon_guide_html'] = '<h5 class="h6">1. Прямой импорт / синхронизация из Polygon (рекомендуется)</h5>'
-    . '<p>Используйте верхнюю форму. Формат ссылки зависит от настройки director:</p>'
+    . '<p>Используйте верхнюю форму. Выберите формат ссылки под настройку director:</p>'
     . '<ul>'
-    . '<li><strong>URL дескриптора</strong> (если <code>use_api = false</code>): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
-    . '<li><strong>URI задачи через API</strong> (если <code>use_api = true</code>): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
-    . '<li><strong>URI задачи контеста через API</strong> (если <code>use_api = true</code>): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (например, <code>polygon://main/5001/A</code>)</li>'
+    . '<li><strong>URL дескриптора</strong> (режим legacy или гибридный): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>Ссылка из браузера Polygon с <code>problemId</code></strong> (нужны <code>api_key</code>/<code>api_secret</code> в <code>director.toml</code>, режим API или гибридный): например, <code>https://polygon.codeforces.com/p?problemId=12345</code> или <code>/edit-start?problemId=12345&amp;ccid=...</code></li>'
+    . '<li><strong>URI задачи по ID через API</strong> (режим API или гибридный): <code>polygon://main/id/&lt;problem_id&gt;</code> (например, <code>polygon://main/id/12345</code>)</li>'
+    . '<li><strong>URI задачи через API</strong> (режим API или гибридный): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>URI задачи контеста через API</strong> (режим API или гибридный): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (например, <code>polygon://main/5001/A</code>)</li>'
     . '</ul>'
-    . '<p><strong>Не вставляйте</strong> ссылки из адресной строки редактора Polygon (с <code>?problemId=</code>, <code>?contestId=</code>, <code>?ccid=</code>), ссылки на контест <code>/c/&lt;id&gt;</code> или URL с <code>/problem.xml</code> на конце.</p>'
+    . '<p>В <strong>гибридном режиме</strong> (<code>use_api = false</code> при заданных <code>api_key</code>/<code>api_secret</code> в <code>director.toml</code>) старые контесты и URL дескрипторов продолжают работать без изменений, а <code>?problemId=</code>, <code>polygon://main/id/&lt;id&gt;</code> и <code>/p/&lt;owner&gt;/&lt;name&gt;</code> работают через Polygon API.</p>'
+    . '<p><strong>Не вставляйте</strong> ссылки из браузера Polygon <em>без</em> корректного числового <code>problemId</code> (<code>/problems</code>, <code>/contests</code>, <code>/edit-start</code> без <code>problemId</code>, <code>?contestId=</code>, <code>?ccid=</code>), ссылки на контест <code>/c/&lt;id&gt;</code> или URL с <code>/problem.xml</code> на конце.</p>'
     . '<h5 class="h6 mt-3">2. Что проверить в Polygon перед синхронизацией</h5>'
     . '<ul>'
     . '<li>Соберите <strong>Standard</strong> или <strong>Full</strong> пакет в Polygon и дождитесь статуса <strong>READY</strong>.</li>'
@@ -305,7 +309,8 @@ $string['polygon_guide_html'] = '<h5 class="h6">1. Прямой импорт / �
     . '<p>Оставьте включённым флажок <strong>Добавить в этот контест после синхронизации</strong> или подключите задачу позже на вкладке <strong>Задачи</strong>.</p>'
     . '<h5 class="h6 mt-3">6. Частые ошибки</h5>'
     . '<table class="table table-sm table-bordered mb-0"><thead><tr><th>Ошибка</th><th>Решение</th></tr></thead><tbody>'
-    . '<tr><td>Отклонена ссылка редактора</td><td>Используйте URL дескриптора или <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>Отклонена ссылка редактора</td><td>Используйте ссылку с <code>?problemId=&lt;id&gt;</code>, <code>polygon://main/id/&lt;id&gt;</code>, URL дескриптора или <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>HTTP 409 / требуются ключи Polygon API</td><td>Настройте <code>api_key</code>/<code>api_secret</code> в <code>director.toml</code> (гибридный режим или API), используйте полный URL дескриптора или загрузите ZIP-архив.</td></tr>'
     . '<tr><td>Нет пакета READY</td><td>Соберите пакет в Polygon и дождитесь завершения сборки.</td></tr>'
     . '<tr><td>HTTP 403 / Cloudflare / ошибка XML</td><td>Проверьте права в Polygon или загрузите ZIP-архив вручную.</td></tr>'
     . '<tr><td>Задача не найдена / не расшарена</td><td>Проверьте owner/name и права доступа в Polygon.</td></tr>'

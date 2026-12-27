@@ -98,11 +98,35 @@ class problem_ref {
             if (preg_match('#^[1-9]\d*/[^/\s?]+$#', $tail)) {
                 return ['ok' => true, 'code' => 'ok', 'detail' => ''];
             }
-            if (preg_match('/(?:[?&])(?:problemId|contestId|ccid)=/i', $tail)) {
+
+            $tailnofrag = explode('#', $tail, 2)[0];
+            $tailparts = explode('?', $tailnofrag, 2);
+            $tailpath = $tailparts[0];
+            $tailquery = $tailparts[1] ?? '';
+
+            $problemid = self::extract_query_param_ci($tailquery, 'problemId');
+            if ($problemid !== null) {
+                if (preg_match('/^[1-9][0-9]*$/', $problemid)) {
+                    return ['ok' => true, 'code' => 'ok', 'detail' => ''];
+                }
                 return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $tail];
             }
 
-            $tailpath = preg_split('/[?#]/', $tail, 2)[0] ?? $tail;
+            if (
+                self::extract_query_param_ci($tailquery, 'contestId') !== null
+                || self::extract_query_param_ci($tailquery, 'ccid') !== null
+            ) {
+                return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $tail];
+            }
+
+            $trimmedtailpath = trim($tailpath, '/');
+            if (preg_match('#^id/([^/]+)$#i', $trimmedtailpath, $matches)) {
+                if (preg_match('/^[1-9][0-9]*$/', $matches[1])) {
+                    return ['ok' => true, 'code' => 'ok', 'detail' => ''];
+                }
+                return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $tailpath];
+            }
+
             if (str_ends_with(strtolower($tailpath), '/problem.xml')) {
                 return ['ok' => false, 'code' => 'trailing_problem_xml', 'detail' => $tailpath];
             }
@@ -142,7 +166,18 @@ class problem_ref {
         $path = (string)($parts['path'] ?? '');
         $query = (string)($parts['query'] ?? '');
 
-        if ($query !== '' && preg_match('/(?:^|&)(?:problemId|contestId|ccid)=/i', $query)) {
+        $problemid = self::extract_query_param_ci($query, 'problemId');
+        if ($problemid !== null) {
+            if (preg_match('/^[1-9][0-9]*$/', $problemid)) {
+                return ['ok' => true, 'code' => 'ok', 'detail' => ''];
+            }
+            return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $url];
+        }
+
+        if (
+            self::extract_query_param_ci($query, 'contestId') !== null
+            || self::extract_query_param_ci($query, 'ccid') !== null
+        ) {
             return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $url];
         }
 
@@ -158,6 +193,13 @@ class problem_ref {
         }
 
         if (str_contains($host, 'polygon')) {
+            if (preg_match('#^/id/([^/]+)$#i', $trimmedpath, $matches)) {
+                if (preg_match('/^[1-9][0-9]*$/', $matches[1])) {
+                    return ['ok' => true, 'code' => 'ok', 'detail' => ''];
+                }
+                return ['ok' => false, 'code' => 'polygon_editor_url', 'detail' => $path];
+            }
+
             $segments = array_values(array_filter(explode('/', $path), static fn(string $s): bool => $s !== ''));
             if (count($segments) < 3) {
                 return ['ok' => false, 'code' => 'polygon_short_path', 'detail' => $path];
@@ -165,6 +207,28 @@ class problem_ref {
         }
 
         return ['ok' => true, 'code' => 'ok', 'detail' => ''];
+    }
+
+    /**
+     * Looks up a query parameter by name case-insensitively using parse_str().
+     *
+     * @param string $query Raw query string without leading '?'.
+     * @param string $name Parameter name to match.
+     * @return string|null Trimmed parameter value when present, or null when absent.
+     */
+    private static function extract_query_param_ci(string $query, string $name): ?string {
+        if ($query === '') {
+            return null;
+        }
+        $params = [];
+        parse_str($query, $params);
+        $target = strtolower($name);
+        foreach ($params as $key => $value) {
+            if (strtolower((string)$key) === $target) {
+                return is_string($value) ? trim($value) : '';
+            }
+        }
+        return null;
     }
 
     /**
@@ -245,6 +309,10 @@ class problem_ref {
 
         if (str_contains($lower, 'invalid problem slug')) {
             return ['code' => 'invalid_slug', 'detail' => $msg];
+        }
+
+        if (str_contains($lower, 'requires polygon api credentials')) {
+            return ['code' => 'api_required', 'detail' => $msg];
         }
 
         if (

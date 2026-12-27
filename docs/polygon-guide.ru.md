@@ -25,8 +25,8 @@
    - Если в пакете есть только PDF-условие (без HTML), PDF будет прикреплён как ссылка для скачивания (`statement-<lang>.pdf`) с предупреждением.
    - Секции **Interaction** (интерактивный протокол), **Scoring** (система оценки) и **Notes** (примечания) сохраняются вместе с заголовками.
 3. **Настроен доступ.**
-   - В режиме дескриптора (`use_api = false` в `director`): включите/скопируйте действительную ссылку-дескриптор задачи.
-   - В режиме API (`use_api = true` в `director`): расшарьте задачу или контест учётной записи Polygon, настроенной на сервере.
+   - В режиме дескриптора (`use_api = false` в `director.toml` без API-ключей): включите/скопируйте действительную ссылку-дескриптор задачи.
+   - В режиме API (`use_api = true` в `director.toml`) или гибридном режиме (`use_api = false` с заданными `api_key`/`api_secret` в `director.toml`): расшарьте задачу или контест учётной записи Polygon, настроенной на сервере.
 
 ---
 
@@ -38,13 +38,17 @@
 
 | Режим `director` | Формат URL | Пример |
 | --- | --- | --- |
-| `use_api = false` (дескриптор) | `https://polygon.codeforces.com/<token>/<owner>/<name>` | `https://polygon.codeforces.com/abc123def/teacher/a-plus-b` |
-| `use_api = true` (API, задача) | `polygon://main/p/<owner>/<name>` | `polygon://main/p/teacher/a-plus-b` |
-| `use_api = true` (API, задача из контеста) | `polygon://main/<contest_id>/<letter>` | `polygon://main/5001/A` |
+| Legacy или гибридный (`use_api = false`, дескриптор) | `https://polygon.codeforces.com/<token>/<owner>/<name>` | `https://polygon.codeforces.com/abc123def/teacher/a-plus-b` |
+| API или гибридный (ссылка из браузера с `problemId`) | `https://polygon.codeforces.com/...?...problemId=<id>` | `https://polygon.codeforces.com/p?problemId=12345` или `/edit-start?problemId=12345&ccid=abc` |
+| API или гибридный (URI по ID задачи) | `polygon://main/id/<problem_id>` | `polygon://main/id/12345` |
+| API или гибридный (URI задачи) | `polygon://main/p/<owner>/<name>` | `polygon://main/p/teacher/a-plus-b` |
+| API или гибридный (URI задачи из контеста) | `polygon://main/<contest_id>/<letter>` | `polygon://main/5001/A` |
 | Загруженный ранее архив | `direct://<frontend>/<slug>` | `direct://school/a-plus-b` |
 
+> **Гибридный режим:** Если в `director.toml` указано `use_api = false` **и** настроены `api_key`/`api_secret`, старые контесты и URL дескрипторов продолжают работать без изменений, а `/p/<owner>/<name>`, `polygon://main/id/<id>`, вставленные ссылки браузера с `?problemId=<id>` и автоматический fallback при ошибках legacy-загрузки работают через Polygon API.
+
 > **Важно: что НЕ нужно вставлять.**
-> - Ссылки из адресной строки браузерного редактора Polygon вида `https://polygon.codeforces.com/problems?problemId=...`, `?contestId=...`, `?ccid=...` или `/edit-...`.
+> - Ссылки из браузерного редактора Polygon **без** корректного числового `problemId` (`/problems`, `/contests`, `/edit-start` без `problemId`, `?contestId=`, `?ccid=`).
 > - Ссылки на страницу всего контеста (`/c/5001` или `/c/5001/contest.xml`).
 > - Хвост `/problem.xml` в конце ссылки.
 > - Укороченный путь из двух сегментов (например, `polygon://main/owner/name` без `p/`).
@@ -100,7 +104,8 @@
 
 | Симптом / ошибка | Причина | Что делать |
 | --- | --- | --- |
-| Отклонена ссылка редактора (`?problemId=`, `?contestId=`, `?ccid=`, `/edit-*`) | Вставлен адрес браузера вместо ссылки на задачу для backend. | Используйте URL дескриптора `https://polygon.codeforces.com/<token>/<owner>/<name>` или `polygon://main/p/<owner>/<name>`. |
+| Отклонена ссылка редактора (`/problems`, `/contests`, `/edit-*`, `?contestId=`, `?ccid=` или некорректный `problemId`) | Вставлена ссылка браузера без корректного числового `problemId`. | Вставьте ссылку с `?problemId=<id>` либо используйте `polygon://main/id/<id>`, `polygon://main/p/<owner>/<name>` или полный URL дескриптора. |
+| HTTP 409 / `requires Polygon API credentials` | Использован `problemId` или `/p/<owner>/<name>`, но в `director.toml` не заданы `api_key`/`api_secret`. | Настройте `api_key`/`api_secret` в `director.toml` (гибридный режим или API), используйте полный URL дескриптора или загрузите ZIP-архив (Способ 2). |
 | Ссылка на страницу контеста (`/c/<id>`) | Указан весь контест вместо одной задачи. | Используйте `polygon://main/<contest_id>/<letter>` или URL дескриптора конкретной задачи. |
 | Лишний `/problem.xml` в конце URL | Скопирован прямой путь к XML-файлу. | Удалите `/problem.xml` из конца адреса. |
 | В URL Polygon не хватает сегментов пути | Например, `polygon://main/owner/name` вместо `p/owner/name`. | Добавьте `p/` (или токен дескриптора): `polygon://main/p/<owner>/<name>`. |

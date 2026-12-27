@@ -60,7 +60,7 @@ $string['artifactsource'] = 'Artifact source';
 $string['addoruploadtask'] = 'Add / upload problem';
 $string['addtocontest'] = 'Add to this contest after syncing';
 $string['backend_ref'] = 'Backend problem URL';
-$string['backend_ref_help'] = 'Supported formats: Polygon descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name> (when API mode is off), polygon://main/p/<owner>/<name> or polygon://main/<contest_id>/<letter> (when API mode is on), or direct://<frontend>/<slug>. Optional @<revision> suffix pins a revision. Do not paste browser editor links containing ?problemId=.';
+$string['backend_ref_help'] = 'Supported formats: Polygon descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name> (legacy/hybrid mode), pasted Polygon browser URL containing ?problemId=<id>, polygon://main/id/<id>, polygon://main/p/<owner>/<name>, or polygon://main/<contest_id>/<letter> (when api_key/api_secret are configured in director, including hybrid mode), or direct://<frontend>/<slug>. Optional @<revision> suffix pins a revision.';
 $string['backend_revision'] = 'Revision';
 $string['backend_revision_help'] = 'Problem package revision to fetch. Use 0 to fetch the latest READY revision from Polygon or bridge.';
 $string['checkermsg'] = 'Checker message';
@@ -146,7 +146,7 @@ $string['prlanguage'] = 'Programming language';
 $string['problem'] = 'Problem';
 $string['problem_slug'] = 'Problem slug';
 $string['problem_slug_help'] = 'Lowercase identifier matching ^[a-z0-9][a-z0-9_-]{0,63}$ (for example a-plus-b).';
-$string['problem_url_hint'] = 'Descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter>, or direct://<frontend>/<slug>. Do not paste ?problemId= editor URLs.';
+$string['problem_url_hint'] = 'Descriptor URL https://polygon.codeforces.com/<token>/<owner>/<name>, Polygon URL with ?problemId=<id>, polygon://main/id/<id>, polygon://main/p/<owner>/<name>, polygon://main/<contest_id>/<letter>, or direct://<frontend>/<slug>. API-based formats require api_key/api_secret in director (API or hybrid mode).';
 $string['revision_hint'] = '0 = latest revision';
 $string['revision_hint_current'] = '0 = latest; current: #{$a}';
 $string['problemdetails'] = 'Edit';
@@ -257,10 +257,10 @@ $string['err_ref_empty'] = 'Please enter a problem URL.';
 $string['err_ref_too_long'] = 'Problem URL exceeds the 255-character limit.';
 $string['err_ref_whitespace'] = 'Problem URL must not contain spaces or whitespace.';
 $string['err_ref_invalid_revision_suffix'] = 'Invalid @revision suffix. Use a positive integer (for example @3), or omit it for the latest revision.';
-$string['err_ref_polygon_editor_url'] = 'That looks like a Polygon browser editor link (?problemId=, ?contestId=, ?ccid=, /edit-*, /problems, or /contests). Copy the problem descriptor URL or use polygon://main/p/<owner>/<name> instead.';
+$string['err_ref_polygon_editor_url'] = 'That looks like a Polygon browser link without a valid numeric problemId (?contestId=, ?ccid=, /edit-*, /problems, or /contests). Copy a link with ?problemId=<id>, or use polygon://main/id/<id>, polygon://main/p/<owner>/<name>, or a full descriptor URL.';
 $string['err_ref_polygon_contest_page_url'] = 'That is a Polygon contest page URL (/c/<id>), not a single problem. Use polygon://main/<contest_id>/<letter> or the problem descriptor URL.';
 $string['err_ref_trailing_problem_xml'] = 'Remove the trailing /problem.xml from the problem URL.';
-$string['err_ref_polygon_short_path'] = 'Polygon URL is missing path segments. Use https://polygon.codeforces.com/<token>/<owner>/<name> or polygon://main/p/<owner>/<name>.';
+$string['err_ref_polygon_short_path'] = 'Polygon URL is missing path segments. Use https://polygon.codeforces.com/<token>/<owner>/<name>, a URL with ?problemId=<id>, polygon://main/id/<id>, or polygon://main/p/<owner>/<name>.';
 $string['err_ref_invalid_polygon_uri'] = 'Invalid polygon:// URI. Use polygon://<instance>/p/<owner>/<name> or polygon://<instance>/<contest_id>/<letter>.';
 $string['err_ref_invalid_direct_uri'] = 'Invalid direct:// URI. Use direct://<frontend>/<slug> with lowercase letters, digits, underscores, and hyphens.';
 $string['err_ref_unsupported_scheme'] = 'Unsupported URL scheme. Start the URL with https://, http://, polygon://, or direct://.';
@@ -274,6 +274,7 @@ $string['err_sync_unknown_instance'] = 'The Polygon instance name in the URL is 
 $string['err_sync_package_not_ready'] = 'The problem has no READY package in Polygon yet. Open the problem in Polygon, build a Standard or Full package, wait until it shows READY, and retry.';
 $string['err_sync_invalid_zip'] = 'The uploaded file is not a valid problem ZIP archive or is missing problem.xml. Export the Standard or Full package ZIP from Polygon.';
 $string['err_sync_invalid_slug'] = 'The problem slug was rejected. Use lowercase letters, digits, underscores, or hyphens starting with a letter or digit (max 64 characters).';
+$string['err_sync_api_required'] = 'Importing by problemId or /p/<owner>/<name> requires Polygon API credentials (api_key and api_secret) configured in director.toml (hybrid or API mode). Alternatively, use a full descriptor URL or upload the exported Polygon ZIP package.';
 $string['err_sync_polygon_access_or_cloudflare'] = 'Polygon denied access, returned an unexpected HTML/Cloudflare page instead of XML/ZIP, or rejected API credentials. Verify descriptor/sharing permissions in Polygon or upload the exported ZIP package instead.';
 $string['err_sync_not_found_or_unshared'] = 'The problem was not found or is not shared with the configured Polygon account/descriptor URL. Check the URL and access permissions in Polygon.';
 $string['err_sync_invalid_url'] = 'The backend rejected the problem URL format. Check the URL against the supported formats in the guide below.';
@@ -284,13 +285,16 @@ $string['warn_sync_statement_binary_fallback'] = 'The statement contained binary
 $string['warn_sync_bridge_warning'] = 'Bridge warning: {$a}';
 $string['polygon_guide_summary'] = 'Guide: how to add a problem from Polygon';
 $string['polygon_guide_html'] = '<h5 class="h6">1. Direct import / sync from Polygon (recommended)</h5>'
-    . '<p>Use the first form on this page. Choose the URL format matching the director configuration:</p>'
+    . '<p>Use the first form on this page. Choose a URL format matching the director configuration:</p>'
     . '<ul>'
-    . '<li><strong>Descriptor URL</strong> (when <code>use_api = false</code>): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
-    . '<li><strong>API problem URI</strong> (when <code>use_api = true</code>): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
-    . '<li><strong>API contest problem URI</strong> (when <code>use_api = true</code>): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (for example <code>polygon://main/5001/A</code>)</li>'
+    . '<li><strong>Descriptor URL</strong> (legacy or hybrid mode): <code>https://polygon.codeforces.com/&lt;token&gt;/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>Pasted Polygon browser URL with <code>problemId</code></strong> (requires <code>api_key</code>/<code>api_secret</code> in <code>director.toml</code>, API or hybrid mode): e.g. <code>https://polygon.codeforces.com/p?problemId=12345</code> or <code>/edit-start?problemId=12345&amp;ccid=...</code></li>'
+    . '<li><strong>API problem ID URI</strong> (API or hybrid mode): <code>polygon://main/id/&lt;problem_id&gt;</code> (for example <code>polygon://main/id/12345</code>)</li>'
+    . '<li><strong>API problem URI</strong> (API or hybrid mode): <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code></li>'
+    . '<li><strong>API contest problem URI</strong> (API or hybrid mode): <code>polygon://main/&lt;contest_id&gt;/&lt;letter&gt;</code> (for example <code>polygon://main/5001/A</code>)</li>'
     . '</ul>'
-    . '<p><strong>Do not paste</strong> Polygon browser editor URLs containing <code>?problemId=</code>, <code>?contestId=</code>, <code>?ccid=</code>, contest page links <code>/c/&lt;id&gt;</code>, or a trailing <code>/problem.xml</code>.</p>'
+    . '<p>In <strong>hybrid mode</strong> (<code>use_api = false</code> with <code>api_key</code>/<code>api_secret</code> configured in <code>director.toml</code>), legacy contests and descriptor URLs keep working unchanged while <code>?problemId=</code>, <code>polygon://main/id/&lt;id&gt;</code>, and <code>/p/&lt;owner&gt;/&lt;name&gt;</code> work via the Polygon API.</p>'
+    . '<p><strong>Do not paste</strong> Polygon browser links <em>without</em> a valid numeric <code>problemId</code> (such as <code>/problems</code>, <code>/contests</code>, <code>/edit-start</code> without <code>problemId</code>, <code>?contestId=</code>, <code>?ccid=</code>), contest page links <code>/c/&lt;id&gt;</code>, or a trailing <code>/problem.xml</code>.</p>'
     . '<h5 class="h6 mt-3">2. Polygon checklist before syncing</h5>'
     . '<ul>'
     . '<li>Build a <strong>Standard</strong> or <strong>Full</strong> package in Polygon and wait for status <strong>READY</strong>.</li>'
@@ -305,7 +309,8 @@ $string['polygon_guide_html'] = '<h5 class="h6">1. Direct import / sync from Pol
     . '<p>Keep <strong>Add to this contest after syncing</strong> checked, or attach any existing bank problem later on the <strong>Problems</strong> tab.</p>'
     . '<h5 class="h6 mt-3">6. Common errors</h5>'
     . '<table class="table table-sm table-bordered mb-0"><thead><tr><th>Symptom</th><th>Fix</th></tr></thead><tbody>'
-    . '<tr><td>Editor URL rejected</td><td>Use the descriptor URL or <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>Editor URL rejected</td><td>Use a link with <code>?problemId=&lt;id&gt;</code>, <code>polygon://main/id/&lt;id&gt;</code>, the descriptor URL, or <code>polygon://main/p/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>'
+    . '<tr><td>HTTP 409 / requires Polygon API credentials</td><td>Configure <code>api_key</code>/<code>api_secret</code> in <code>director.toml</code> (hybrid or API mode), use a full descriptor URL, or upload the ZIP archive.</td></tr>'
     . '<tr><td>No READY package</td><td>Build the package in Polygon and wait until it completes.</td></tr>'
     . '<tr><td>HTTP 403 / Cloudflare / XML error</td><td>Check Polygon permissions or upload the ZIP archive manually.</td></tr>'
     . '<tr><td>Not found / not shared</td><td>Verify owner/name spelling and sharing permissions.</td></tr>'
