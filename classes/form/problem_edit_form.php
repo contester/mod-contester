@@ -54,9 +54,11 @@ class problem_edit_form extends \moodleform {
         $mform->addElement('text', 'backend_ref', get_string('backend_ref', 'mod_contester'), ['size' => 64]);
         $mform->setType('backend_ref', PARAM_RAW_TRIMMED);
         $mform->addRule('backend_ref', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
+        $mform->addHelpButton('backend_ref', 'backend_ref', 'mod_contester');
 
         $mform->addElement('text', 'backend_revision', get_string('backend_revision', 'mod_contester'), ['size' => 10]);
         $mform->setType('backend_revision', PARAM_INT);
+        $mform->addHelpButton('backend_revision', 'backend_revision', 'mod_contester');
 
         $mform->addElement('text', 'timelimit_ms', get_string('timelimit_ms', 'mod_contester'), ['size' => 12]);
         $mform->setType('timelimit_ms', PARAM_INT);
@@ -81,5 +83,49 @@ class problem_edit_form extends \moodleform {
         $mform->setType('output_format_editor', PARAM_RAW);
 
         $this->add_action_buttons(true, get_string('save', 'mod_contester'));
+    }
+
+    /**
+     * Validates dbid uniqueness, non-negative limits/revision, and backend_ref URL syntax.
+     *
+     * @param array $data Submitted values.
+     * @param array $files Uploaded files.
+     * @return array<string, string>
+     */
+    public function validation($data, $files): array {
+        global $DB;
+
+        $errors = parent::validation($data, $files);
+        $pid = (int)($data['pid'] ?? 0);
+
+        $dbid = (int)($data['dbid'] ?? 0);
+        if ($dbid <= 0) {
+            $errors['dbid'] = get_string('err_dbid_positive', 'mod_contester');
+        } else {
+            $existing = $DB->get_record('contester_problems', ['dbid' => $dbid], 'id', IGNORE_MULTIPLE);
+            if ($existing && (int)$existing->id !== $pid) {
+                $errors['dbid'] = get_string('err_dbid_duplicate', 'mod_contester', $dbid);
+            }
+        }
+
+        if ((int)($data['backend_revision'] ?? 0) < 0) {
+            $errors['backend_revision'] = get_string('err_non_negative', 'mod_contester');
+        }
+        if ((int)($data['timelimit_ms'] ?? 0) < 0) {
+            $errors['timelimit_ms'] = get_string('err_non_negative', 'mod_contester');
+        }
+        if ((int)($data['memorylimit_bytes'] ?? 0) < 0) {
+            $errors['memorylimit_bytes'] = get_string('err_non_negative', 'mod_contester');
+        }
+
+        $backendref = trim((string)($data['backend_ref'] ?? ''));
+        if ($backendref !== '') {
+            $check = \mod_contester\local\problem_ref::validate_url($backendref);
+            if (!$check['ok']) {
+                $errors['backend_ref'] = \mod_contester\local\problem_ref::format_validation_error_text($check);
+            }
+        }
+
+        return $errors;
     }
 }

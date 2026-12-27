@@ -64,13 +64,13 @@ $columns = $DB->get_columns('contester_problems');
 if (isset($columns['backend_ref'])) {
     $backendref = optional_param('backend_ref', null, PARAM_RAW_TRIMMED);
     if ($backendref !== null) {
-        $problem->backend_ref = $backendref !== '' ? $backendref : null;
+        $problem->backend_ref = $backendref;
     }
 }
 if (isset($columns['backend_revision'])) {
     $backendrev = optional_param('backend_revision', null, PARAM_INT);
     if ($backendrev !== null) {
-        $problem->backend_revision = $backendrev > 0 ? $backendrev : null;
+        $problem->backend_revision = max(0, $backendrev);
     }
 }
 if (isset($columns['statement_format'])) {
@@ -88,13 +88,13 @@ if (isset($columns['statement_format'])) {
 if (isset($columns['timelimit_ms'])) {
     $tl = optional_param('timelimit_ms', null, PARAM_INT);
     if ($tl !== null) {
-        $problem->timelimit_ms = $tl > 0 ? $tl : null;
+        $problem->timelimit_ms = max(0, $tl);
     }
 }
 if (isset($columns['memorylimit_bytes'])) {
     $ml = optional_param('memorylimit_bytes', null, PARAM_INT);
     if ($ml !== null) {
-        $problem->memorylimit_bytes = $ml > 0 ? $ml : null;
+        $problem->memorylimit_bytes = max(0, $ml);
     }
 }
 

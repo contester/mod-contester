@@ -299,7 +299,8 @@ class bridge_client {
         $ok = curl_exec($ch);
         if ($ok === false) {
             $err = curl_error($ch);
-            throw new bridge_exception('bridge archive request failed: ' . $err, 0);
+            $errno = curl_errno($ch);
+            throw new bridge_exception('bridge archive request failed: ' . $err, 0, null, $errno);
         }
         $httpcode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($httpcode >= 400) {
@@ -342,7 +343,9 @@ class bridge_client {
 
         $body = curl_exec($ch);
         if ($body === false) {
-            throw new bridge_exception('bridge problem upload failed: ' . curl_error($ch), 0);
+            $err = curl_error($ch);
+            $errno = curl_errno($ch);
+            throw new bridge_exception('bridge problem upload failed: ' . $err, 0, null, $errno);
         }
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($status < 200 || $status >= 300) {
@@ -438,7 +441,9 @@ class bridge_client {
 
         $body = curl_exec($ch);
         if ($body === false) {
-            throw new bridge_exception('bridge request failed: ' . curl_error($ch), 0);
+            $err = curl_error($ch);
+            $errno = curl_errno($ch);
+            throw new bridge_exception('bridge request failed: ' . $err, 0, null, $errno);
         }
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($status < 200 || $status >= 300) {
@@ -475,7 +480,9 @@ class bridge_client {
 
         $body = curl_exec($ch);
         if ($body === false) {
-            throw new bridge_exception('bridge artifact request failed: ' . curl_error($ch), 0);
+            $err = curl_error($ch);
+            $errno = curl_errno($ch);
+            throw new bridge_exception('bridge artifact request failed: ' . $err, 0, null, $errno);
         }
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $rawbody = (string)$body;
@@ -525,11 +532,16 @@ class bridge_client {
      */
     private function error_from_response(int $status, string $body): bridge_exception {
         $msg = trim($body);
+        $fromjson = false;
         if ($msg !== '') {
             $decoded = json_decode($msg, true);
             if (is_array($decoded) && isset($decoded['error']) && is_string($decoded['error'])) {
                 $msg = $decoded['error'];
+                $fromjson = true;
             }
+        }
+        if (!$fromjson && $msg !== '' && str_starts_with(ltrim($msg), '<')) {
+            $msg = 'bridge returned HTTP ' . $status . ' (non-JSON HTML response)';
         }
         if ($msg === '') {
             $msg = 'bridge returned HTTP ' . $status;

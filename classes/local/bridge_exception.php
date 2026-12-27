@@ -27,16 +27,21 @@ class bridge_exception extends \RuntimeException {
     /** @var int HTTP status code returned by bridge-moodle (0 for transport errors). */
     private int $httpstatus;
 
+    /** @var int cURL error number (0 when not a cURL transport error). */
+    private int $curlerrno;
+
     /**
      * Constructs a bridge_exception.
      *
      * @param string $message Error description.
      * @param int $httpstatus HTTP status code or 0 for transport/config error.
      * @param \Throwable|null $previous Previous exception.
+     * @param int $curlerrno Optional cURL error number from curl_errno().
      */
-    public function __construct(string $message, int $httpstatus = 0, ?\Throwable $previous = null) {
+    public function __construct(string $message, int $httpstatus = 0, ?\Throwable $previous = null, int $curlerrno = 0) {
         parent::__construct($message, $httpstatus, $previous);
         $this->httpstatus = $httpstatus;
+        $this->curlerrno = $curlerrno;
     }
 
     /**
@@ -46,5 +51,14 @@ class bridge_exception extends \RuntimeException {
      */
     public function get_http_status(): int {
         return $this->httpstatus;
+    }
+
+    /**
+     * Returns the cURL error number associated with this error (0 if none).
+     *
+     * @return int
+     */
+    public function get_curl_errno(): int {
+        return $this->curlerrno;
     }
 }

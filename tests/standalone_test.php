@@ -13,6 +13,7 @@ define('FORMAT_MARKDOWN', 4);
 $root = dirname(__DIR__);
 require_once $root . '/classes/local/bridge_exception.php';
 require_once $root . '/classes/local/bridge_client.php';
+require_once $root . '/classes/local/problem_ref.php';
 require_once $root . '/classes/local/verdict.php';
 require_once $root . '/classes/local/scoring.php';
 require_once $root . '/classes/local/statement_assets.php';
@@ -20,6 +21,7 @@ require_once $root . '/classes/local/problem_sync.php';
 
 use mod_contester\local\bridge_client;
 use mod_contester\local\bridge_exception;
+use mod_contester\local\problem_ref;
 use mod_contester\local\problem_sync;
 use mod_contester\local\scoring;
 use mod_contester\local\statement_assets;
@@ -172,6 +174,144 @@ assert_true(str_contains($synced['output_format'], 'Sum.') && str_contains($sync
 assert_eq($synced['assets'][0]['content'], 'PNGDATA', 'sync decodes asset bytes');
 assert_eq($synced['samples'][0]['input'], "1 2\n", 'sync decodes sample input');
 assert_eq($synced['samples'][0]['output'], "3\n", 'sync decodes sample answer');
+assert_eq($synced['warnings'], [], 'sync html with statement has no warnings');
+
+// --- 4b. problem_sync Cyrillic UTF-8, interaction/scoring, math normalization, MIME & PDF tests ---
+$cyrillicHtml = '<div class="legend"><p>Даны числа $$$a+b$$$ и сумма:</p>'
+    . '<p>$$$$$$\\sum_{i=1}^n i$$$$$$</p>'
+    . '<p>Обычный MathJax: $$x^2$$ и <code>$$$raw_code$$$</code></p>'
+    . '<pre><code>$$$raw_pre$$$</code></pre></div>'
+    . '<div class="interaction"><div class="section-title">Протокол взаимодействия</div><p>Выведите запрос.</p></div>'
+    . '<div class="input-specification"><div class="section-title">Входные данные</div><p>Одно число $n$.</p></div>'
+    . '<div class="output-specification"><div class="section-title">Выходные данные</div><p>Ответ.</p></div>'
+    . '<div class="scoring"><div class="section-title">Система оценки</div><p>Баллы за подзадачи.</p></div>'
+    . '<div class="notes"><p>Примечание на русском.</p></div>';
+
+$syncedRu = problem_sync::extract_sync_data([
+    'summary' => [
+        'problemUrl' => 'https://polygon.codeforces.com/tok123/teacher/task-a',
+        'revision' => 5,
+        'names' => ['russian' => 'Задача с кириллицей'],
+    ],
+    'statement' => [
+        'format' => 'text/html; charset=utf-8',
+        'language' => 'russian',
+        'content' => base64_encode($cyrillicHtml),
+    ],
+    'warnings' => ['Statement uses fallback fonts'],
+]);
+assert_eq($syncedRu['statement_format'], FORMAT_HTML, 'text/html; charset=utf-8 maps to FORMAT_HTML');
+assert_true(str_contains($syncedRu['description'], 'Даны числа \\(a+b\\) и сумма:'), 'cyrillic UTF-8 preserved and inline $$$ normalized');
+assert_true(str_contains($syncedRu['description'], '\\[\\sum_{i=1}^n i\\]'), 'display $$$$$$ normalized to \\[...\\]');
+assert_true(str_contains($syncedRu['description'], '$$x^2$$'), 'standard $$x$$ untouched');
+assert_true(str_contains($syncedRu['description'], '<code>$$$raw_code$$$</code>'), 'code tag $$$ untouched');
+assert_true(str_contains($syncedRu['description'], '<pre><code>$$$raw_pre$$$</code></pre>'), 'pre tag $$$ untouched');
+assert_true(str_contains($syncedRu['input_format'], 'Одно число $n$.'), 'single $ untouched and cyrillic input kept');
+assert_true(str_contains($syncedRu['output_format'], 'Протокол взаимодействия') && str_contains($syncedRu['output_format'], 'Выведите запрос.'), 'interaction section and heading kept');
+assert_true(str_contains($syncedRu['output_format'], 'Система оценки') && str_contains($syncedRu['output_format'], 'Баллы за подзадачи.'), 'scoring section and heading kept');
+assert_true(str_contains($syncedRu['output_format'], 'Примечание на русском.'), 'notes section kept in cyrillic');
+assert_eq($syncedRu['warnings'], [['code' => 'bridge_warning', 'detail' => 'Statement uses fallback fonts']], 'bridge warnings passed through');
+
+$syncedMd = problem_sync::extract_sync_data([
+    'summary' => ['problemUrl' => 'direct://school/md-task'],
+    'statement' => [
+        'format' => 'text/markdown; charset=utf-8',
+        'content' => base64_encode('Compute $$$a+b$$$ and see ![fig](fig.png)'),
+    ],
+]);
+assert_eq($syncedMd['statement_format'], FORMAT_MARKDOWN, 'text/markdown maps to FORMAT_MARKDOWN');
+assert_true(str_contains($syncedMd['description'], '\\(a+b\\)'), 'markdown math normalized');
+
+$syncedTex = problem_sync::extract_sync_data([
+    'summary' => ['problemUrl' => 'direct://school/tex-task'],
+    'statement' => [
+        'format' => 'application/x-tex',
+        'content' => base64_encode('$$$a+b$$$ \\textbf{hi}'),
+    ],
+]);
+assert_eq($syncedTex['statement_format'], FORMAT_PLAIN, 'application/x-tex maps to FORMAT_PLAIN');
+assert_eq($syncedTex['description'], '$$$a+b$$$ \\textbf{hi}', 'plain tex left verbatim');
+
+$pdfBytes = "%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF";
+$syncedPdf = problem_sync::extract_sync_data([
+    'summary' => ['problemUrl' => 'polygon://main/p/owner/pdf-task'],
+    'statement' => [
+        'format' => 'application/pdf',
+        'language' => 'russian',
+        'content' => base64_encode($pdfBytes),
+    ],
+]);
+assert_eq($syncedPdf['statement_format'], FORMAT_HTML, 'pdf fallback sets FORMAT_HTML');
+assert_true(!str_contains($syncedPdf['description'], '%PDF-'), 'pdf bytes never placed in description');
+assert_true(str_contains($syncedPdf['description'], '@@PLUGINFILE@@/statement-russian.pdf'), 'pdf description links pluginfile');
+assert_eq($syncedPdf['assets'][0]['name'], 'statement-russian.pdf', 'pdf attached as statement-russian.pdf');
+assert_eq($syncedPdf['assets'][0]['content_type'], 'application/pdf', 'pdf content type preserved');
+assert_eq($syncedPdf['assets'][0]['content'], $pdfBytes, 'pdf raw bytes stored in asset');
+assert_eq($syncedPdf['warnings'], [['code' => 'statement_pdf_fallback', 'detail' => 'statement-russian.pdf']], 'pdf emits statement_pdf_fallback warning');
+
+$syncedMissing = problem_sync::extract_sync_data([
+    'summary' => ['problemUrl' => 'polygon://main/p/owner/no-stmt'],
+]);
+assert_eq($syncedMissing['warnings'], [['code' => 'statement_missing', 'detail' => '']], 'missing statement emits warning');
+
+// --- 4c. problem_ref validation and classification tests ---
+$ex = new bridge_exception('boom', 502, null, 28);
+assert_eq($ex->get_curl_errno(), 28, 'bridge_exception stores curl errno');
+$exDefault = new bridge_exception('boom', 500);
+assert_eq($exDefault->get_curl_errno(), 0, 'bridge_exception defaults curl errno to 0');
+
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/tok123/owner/aplusb')['ok'], 'valid descriptor URL');
+assert_true(problem_ref::validate_url('https://polygon.codeforces.com/p/owner/aplusb@4')['ok'], 'valid descriptor URL with @rev');
+assert_true(problem_ref::validate_url('polygon://main/p/owner/aplusb')['ok'], 'valid polygon:// p/owner/name');
+assert_true(problem_ref::validate_url('polygon://main/5001/A')['ok'], 'valid polygon:// contest ref');
+assert_true(problem_ref::validate_url('polygon://main/p/owner/aplusb@3')['ok'], 'valid polygon:// with @rev');
+assert_true(problem_ref::validate_url('polygon://main/https://polygon.codeforces.com/tok/owner/aplusb@2')['ok'], 'valid embedded https in polygon://');
+assert_true(problem_ref::validate_url('direct://school/a-plus-b')['ok'], 'valid direct:// URI');
+
+assert_eq(problem_ref::validate_url('')['code'], 'empty', 'reject empty URL');
+assert_eq(problem_ref::validate_url('   ')['code'], 'empty', 'reject whitespace-only URL');
+assert_eq(problem_ref::validate_url('https://example.org/' . str_repeat('a', 250))['code'], 'too_long', 'reject >255 URL');
+assert_eq(problem_ref::validate_url('polygon://main/p/owner/my task')['code'], 'whitespace', 'reject internal whitespace');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task@0')['code'], 'invalid_revision_suffix', 'reject @0');
+assert_eq(problem_ref::validate_url('polygon://main/p/owner/task@abc')['code'], 'invalid_revision_suffix', 'reject @abc');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/edit-12345')['code'], 'polygon_editor_url', 'reject /edit- URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/problems?problemId=123&ccid=9')['code'], 'polygon_editor_url', 'reject ?problemId= URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/c/5001')['code'], 'polygon_contest_page_url', 'reject /c/5001 URL');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/c/5001/contest.xml')['code'], 'polygon_contest_page_url', 'reject /c/5001/contest.xml');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/tok/owner/task/problem.xml')['code'], 'trailing_problem_xml', 'reject trailing problem.xml');
+assert_eq(problem_ref::validate_url('polygon://main/p/owner/task/problem.xml')['code'], 'trailing_problem_xml', 'reject polygon:// trailing problem.xml');
+assert_eq(problem_ref::validate_url('polygon://main/owner/name')['code'], 'polygon_short_path', 'reject 2-segment polygon://');
+assert_eq(problem_ref::validate_url('https://polygon.codeforces.com/owner/name')['code'], 'polygon_short_path', 'reject 2-segment polygon https URL');
+assert_eq(problem_ref::validate_url('polygon://bad instance/p/o/n')['code'], 'whitespace', 'reject whitespace in instance');
+assert_eq(problem_ref::validate_url('polygon://main')['code'], 'invalid_polygon_uri', 'reject polygon:// without tail');
+assert_eq(problem_ref::validate_url('direct://School/a+b')['code'], 'invalid_direct_uri', 'reject invalid direct:// URI');
+assert_eq(problem_ref::validate_url('ftp://example.org/task')['code'], 'unsupported_scheme', 'reject ftp://');
+assert_eq(problem_ref::validate_url('polygon.codeforces.com/tok/owner/task')['code'], 'unsupported_scheme', 'reject missing scheme');
+
+assert_true(problem_ref::validate_slug('a-plus_b01')['ok'], 'valid slug');
+assert_eq(problem_ref::validate_slug('')['code'], 'empty', 'empty slug');
+assert_eq(problem_ref::validate_slug('UpperCase')['code'], 'invalid_slug', 'uppercase slug rejected');
+assert_eq(problem_ref::validate_slug('-leading-dash')['code'], 'invalid_slug', 'leading dash slug rejected');
+assert_eq(problem_ref::validate_slug(str_repeat('a', 65))['code'], 'invalid_slug', '65-char slug rejected');
+
+assert_eq(problem_ref::classify_bridge_error(0, 'timed out', 28)['code'], 'timeout', 'classify curl 28 timeout');
+assert_eq(problem_ref::classify_bridge_error(504, 'gateway timeout')['code'], 'timeout', 'classify HTTP 504 timeout');
+assert_eq(problem_ref::classify_bridge_error(0, 'Failed to connect', 7)['code'], 'unreachable', 'classify curl 7 unreachable');
+assert_eq(problem_ref::classify_bridge_error(413, 'archive too big', 0, true)['code'], 'upload_too_large', 'classify 413');
+assert_eq(problem_ref::classify_bridge_error(429, 'too many requests')['code'], 'rate_limited', 'classify 429');
+assert_eq(problem_ref::classify_bridge_error(502, 'unknown polygon instance "foo"')['code'], 'unknown_instance', 'classify unknown instance');
+assert_eq(problem_ref::classify_bridge_error(502, 'problem has no READY package')['code'], 'package_not_ready', 'classify no READY package');
+assert_eq(problem_ref::classify_bridge_error(400, 'archive does not contain problem.xml', 0, true)['code'], 'invalid_zip', 'classify missing problem.xml');
+assert_eq(problem_ref::classify_bridge_error(502, 'file is not a valid zip', 0, true)['code'], 'invalid_zip', 'classify upload invalid zip');
+assert_eq(problem_ref::classify_bridge_error(400, 'invalid problem slug "Bad"', 0, true)['code'], 'invalid_slug', 'classify invalid slug');
+assert_eq(problem_ref::classify_bridge_error(403, 'forbidden')['code'], 'polygon_access_or_cloudflare', 'classify 403');
+assert_eq(problem_ref::classify_bridge_error(502, 'failed to parse problem xml: syntax error')['code'], 'polygon_access_or_cloudflare', 'classify XML syntax error (Cloudflare)');
+assert_eq(problem_ref::classify_bridge_error(502, 'response is not a zip', 0, false)['code'], 'polygon_access_or_cloudflare', 'classify sync non-zip (Cloudflare)');
+assert_eq(problem_ref::classify_bridge_error(404, 'not found')['code'], 'not_found_or_unshared', 'classify 404');
+assert_eq(problem_ref::classify_bridge_error(502, 'problem not found via API')['code'], 'not_found_or_unshared', 'classify not found via API');
+assert_eq(problem_ref::classify_bridge_error(400, 'bad request')['code'], 'invalid_url', 'classify 400');
+assert_eq(problem_ref::classify_bridge_error(502, 'cannot find owner/name in url')['code'], 'invalid_url', 'classify cannot find owner/name');
+assert_eq(problem_ref::classify_bridge_error(500, 'unexpected internal panic')['code'], 'generic', 'classify generic fallback');
 
 // --- 5. Optional live mock bridge_client tests ---
 $mockUrl = $argv[1] ?? '';

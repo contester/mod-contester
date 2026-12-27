@@ -68,23 +68,19 @@ if ($data = $mform->get_data()) {
 
     $columns = $DB->get_columns('contester_problems');
     if (isset($columns['backend_ref'])) {
-        $ref = trim((string)($data->backend_ref ?? ''));
-        $update->backend_ref = $ref !== '' ? $ref : null;
+        $update->backend_ref = trim((string)($data->backend_ref ?? ''));
     }
     if (isset($columns['backend_revision'])) {
-        $rev = (int)($data->backend_revision ?? 0);
-        $update->backend_revision = $rev > 0 ? $rev : null;
+        $update->backend_revision = max(0, (int)($data->backend_revision ?? 0));
     }
     if (isset($columns['timelimit_ms'])) {
-        $tl = (int)($data->timelimit_ms ?? 0);
-        $update->timelimit_ms = $tl > 0 ? $tl : null;
+        $update->timelimit_ms = max(0, (int)($data->timelimit_ms ?? 0));
     }
     if (isset($columns['memorylimit_bytes'])) {
-        $ml = (int)($data->memorylimit_bytes ?? 0);
-        $update->memorylimit_bytes = $ml > 0 ? $ml : null;
+        $update->memorylimit_bytes = max(0, (int)($data->memorylimit_bytes ?? 0));
     }
     if (isset($columns['statement_format'])) {
-        $update->statement_format = FORMAT_HTML;
+        $update->statement_format = (int)($data->description_editor['format'] ?? ($problem->statement_format ?? FORMAT_HTML));
     }
 
     $DB->update_record('contester_problems', $update);
@@ -108,15 +104,15 @@ $mform->set_data((object)[
     'memorylimit_bytes' => !empty($problem->memorylimit_bytes) ? (int)$problem->memorylimit_bytes : 0,
     'description_editor' => [
         'text' => (string)($problem->description ?? ''),
-        'format' => FORMAT_HTML,
+        'format' => (int)($problem->statement_format ?: FORMAT_HTML),
     ],
     'input_format_editor' => [
         'text' => (string)($problem->input_format ?? ''),
-        'format' => FORMAT_HTML,
+        'format' => (int)($problem->statement_format ?: FORMAT_HTML),
     ],
     'output_format_editor' => [
         'text' => (string)($problem->output_format ?? ''),
-        'format' => FORMAT_HTML,
+        'format' => (int)($problem->statement_format ?: FORMAT_HTML),
     ],
 ]);
 
@@ -142,6 +138,13 @@ echo html_writer::div(
 
 $mform->display();
 
+$prefillurl = optional_param('problem_url', (string)($problem->backend_ref ?? ''), PARAM_RAW_TRIMMED);
+$prefillrev = max(0, optional_param('revision', 0, PARAM_INT));
+$prefilllang = optional_param('language', 'russian', PARAM_ALPHA);
+if (!in_array($prefilllang, ['russian', 'english'], true)) {
+    $prefilllang = 'russian';
+}
+
 echo html_writer::start_tag('form', [
     'method' => 'post',
     'action' => (new moodle_url('/mod/contester/sync_problem.php'))->out(false),
@@ -152,7 +155,7 @@ echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value'
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'pid', 'value' => (string)(int)$problem->id]);
 
 echo html_writer::tag('h4', s(get_string('syncfrombridge', 'mod_contester')), ['class' => 'h5']);
-echo html_writer::start_div('row g-2 align-items-end');
+echo html_writer::start_div('row g-2 align-items-start');
 
 echo html_writer::start_div('col-md-5');
 echo html_writer::tag('label', s(get_string('backend_ref', 'mod_contester')), ['for' => 'sync-url', 'class' => 'form-label']);
@@ -161,9 +164,10 @@ echo html_writer::empty_tag('input', [
     'class' => 'form-control',
     'id' => 'sync-url',
     'name' => 'problem_url',
-    'value' => (string)($problem->backend_ref ?? ''),
-    'placeholder' => 'polygon://...',
+    'value' => $prefillurl,
+    'placeholder' => 'https://polygon.codeforces.com/<token>/<owner>/<name>',
 ]);
+echo html_writer::tag('div', s(get_string('problem_url_hint', 'mod_contester')), ['class' => 'form-text']);
 echo html_writer::end_div();
 
 echo html_writer::start_div('col-md-2');
@@ -174,20 +178,29 @@ echo html_writer::empty_tag('input', [
     'class' => 'form-control',
     'id' => 'sync-rev',
     'name' => 'revision',
-    'value' => (string)(int)($problem->backend_revision ?? 0),
+    'value' => (string)$prefillrev,
 ]);
+$revhint = !empty($problem->backend_revision)
+    ? get_string('revision_hint_current', 'mod_contester', (int)$problem->backend_revision)
+    : get_string('revision_hint', 'mod_contester');
+echo html_writer::tag('div', s($revhint), ['class' => 'form-text']);
 echo html_writer::end_div();
 
 echo html_writer::start_div('col-md-2');
 echo html_writer::tag('label', s(get_string('lang', 'mod_contester')), ['for' => 'sync-lang', 'class' => 'form-label']);
 echo html_writer::start_tag('select', ['name' => 'language', 'id' => 'sync-lang', 'class' => 'form-select']);
-echo html_writer::tag('option', 'russian', ['value' => 'russian', 'selected' => 'selected']);
-echo html_writer::tag('option', 'english', ['value' => 'english']);
+foreach (['russian', 'english'] as $langopt) {
+    $attrs = ['value' => $langopt];
+    if ($prefilllang === $langopt) {
+        $attrs['selected'] = 'selected';
+    }
+    echo html_writer::tag('option', $langopt, $attrs);
+}
 echo html_writer::end_tag('select');
 echo html_writer::end_div();
 
-echo html_writer::start_div('col-md-3');
-echo html_writer::tag('button', s(get_string('syncfrombridge', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-info']);
+echo html_writer::start_div('col-md-3 d-flex align-items-end pt-md-4');
+echo html_writer::tag('button', s(get_string('syncfrombridge', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-info mt-md-2']);
 echo html_writer::end_div();
 
 echo html_writer::end_div();

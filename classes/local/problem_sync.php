@@ -42,13 +42,28 @@ class problem_sync {
      *   input_format: string,
      *   output_format: string,
      *   samples: array<int, array{orderno: int, input: string, output: string}>,
-     *   assets: array<int, array{name: string, content_type: string, content: string}>
+     *   assets: array<int, array{name: string, content_type: string, content: string}>,
+     *   warnings: array<int, array{code: string, detail: string}>
      * }
      */
     public static function extract_sync_data(array $syncresp): array {
         $summary = is_array($syncresp['summary'] ?? null) ? $syncresp['summary'] : [];
         $statement = is_array($syncresp['statement'] ?? null) ? $syncresp['statement'] : [];
         $rawsamples = is_array($syncresp['samples'] ?? null) ? $syncresp['samples'] : [];
+
+        $warnings = [];
+        $hasstmtwarning = false;
+        if (is_array($syncresp['warnings'] ?? null)) {
+            foreach ($syncresp['warnings'] as $w) {
+                if (is_string($w) && trim($w) !== '') {
+                    $trimmedw = trim($w);
+                    $warnings[] = ['code' => 'bridge_warning', 'detail' => $trimmedw];
+                    if (stripos($trimmedw, 'statement') !== false) {
+                        $hasstmtwarning = true;
+                    }
+                }
+            }
+        }
 
         $names = is_array($summary['names'] ?? null) ? $summary['names'] : [];
         $name = '';
@@ -83,25 +98,65 @@ class problem_sync {
             }
         }
 
-        $fmtstr = strtolower(trim((string)($statement['format'] ?? 'html')));
-        $stmtformat = match ($fmtstr) {
-            'latex', 'tex', 'plain' => defined('FORMAT_PLAIN') ? FORMAT_PLAIN : 2,
-            'markdown', 'md' => defined('FORMAT_MARKDOWN') ? FORMAT_MARKDOWN : 4,
-            default => defined('FORMAT_HTML') ? FORMAT_HTML : 1,
-        };
+        $htmlfmt = defined('FORMAT_HTML') ? FORMAT_HTML : 1;
+        $plainfmt = defined('FORMAT_PLAIN') ? FORMAT_PLAIN : 2;
+        $mdfmt = defined('FORMAT_MARKDOWN') ? FORMAT_MARKDOWN : 4;
 
-        $rawhtml = self::decode_base64((string)($statement['content'] ?? ''));
-        $rawhtml = statement_assets::rewrite_relative_asset_urls($rawhtml, $assetnames);
+        $fmtstr = strtolower(trim(explode(';', (string)($statement['format'] ?? ''), 2)[0]));
+        $rawcontent = self::decode_base64((string)($statement['content'] ?? ''));
 
+        $stmtformat = $htmlfmt;
         $description = '';
         $inputformat = '';
         $outputformat = '';
-        $htmlfmt = defined('FORMAT_HTML') ? FORMAT_HTML : 1;
-        if ($rawhtml !== '') {
-            if ($stmtformat === $htmlfmt) {
-                [$description, $inputformat, $outputformat] = self::split_polygon_html($rawhtml);
+
+        if ($rawcontent === '') {
+            if (!$hasstmtwarning) {
+                $warnings[] = ['code' => 'statement_missing', 'detail' => ''];
+            }
+        } else if ($fmtstr === 'application/pdf' || $fmtstr === 'pdf' || str_starts_with($rawcontent, '%PDF-')) {
+            $safelang = strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string)($statement['language'] ?? '')) ?? '');
+            $pdffile = 'statement' . ($safelang !== '' ? '-' . $safelang : '') . '.pdf';
+            $assets[] = [
+                'name' => $pdffile,
+                'content_type' => 'application/pdf',
+                'content' => $rawcontent,
+            ];
+            $stmtformat = $htmlfmt;
+            $description = '<p><a href="@@PLUGINFILE@@/' . rawurlencode($pdffile)
+                . '" target="_blank" rel="noopener noreferrer">'
+                . htmlspecialchars($pdffile, ENT_QUOTES, 'UTF-8') . ' (PDF)</a></p>';
+            $warnings[] = ['code' => 'statement_pdf_fallback', 'detail' => $pdffile];
+        } else if ($fmtstr === 'application/octet-stream' || str_contains($rawcontent, "\0")) {
+            $binfile = 'statement.bin';
+            $assets[] = [
+                'name' => $binfile,
+                'content_type' => 'application/octet-stream',
+                'content' => $rawcontent,
+            ];
+            $stmtformat = $htmlfmt;
+            $description = '<p><a href="@@PLUGINFILE@@/' . rawurlencode($binfile)
+                . '" target="_blank" rel="noopener noreferrer">'
+                . htmlspecialchars($binfile, ENT_QUOTES, 'UTF-8') . '</a></p>';
+            $warnings[] = ['code' => 'statement_binary_fallback', 'detail' => $binfile];
+        } else {
+            $stmtformat = match ($fmtstr) {
+                'text/html', 'html', '' => $htmlfmt,
+                'text/markdown', 'markdown', 'md' => $mdfmt,
+                'application/x-tex', 'text/x-tex', 'text/plain', 'latex', 'tex', 'plain' => $plainfmt,
+                default => $htmlfmt,
+            };
+
+            if ($stmtformat === $htmlfmt || $stmtformat === $mdfmt) {
+                $processed = statement_assets::rewrite_relative_asset_urls($rawcontent, $assetnames);
+                $processed = self::normalize_polygon_math($processed);
+                if ($stmtformat === $htmlfmt) {
+                    [$description, $inputformat, $outputformat] = self::split_polygon_html($processed);
+                } else {
+                    $description = $processed;
+                }
             } else {
-                $description = $rawhtml;
+                $description = $rawcontent;
             }
         }
 
@@ -130,7 +185,81 @@ class problem_sync {
             'output_format' => $outputformat,
             'samples' => $samples,
             'assets' => $assets,
+            'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * Converts Polygon $$$...$$$ / $$$$$$...$$$$$$ math delimiters to MathJax \(...\) / \[...\],
+     * leaving <pre> and <code> blocks untouched.
+     *
+     * @param string $text HTML or Markdown statement text.
+     * @return string
+     */
+    public static function normalize_polygon_math(string $text): string {
+        if ($text === '' || !str_contains($text, '$$$')) {
+            return $text;
+        }
+        $preparts = preg_split('/(<pre\b[^>]*>.*?<\/pre>)/is', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($preparts === false) {
+            return $text;
+        }
+        foreach ($preparts as $i => $prepart) {
+            if ($i % 2 === 1) {
+                continue;
+            }
+            $codeparts = preg_split('/(<code\b[^>]*>.*?<\/code>)/is', $prepart, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if ($codeparts === false) {
+                continue;
+            }
+            foreach ($codeparts as $j => $codepart) {
+                if ($j % 2 === 1) {
+                    continue;
+                }
+                $codepart = preg_replace_callback(
+                    '/(?<!\$)\${6}(?!\$)(.+?)(?<!\$)\${6}(?!\$)/s',
+                    static fn(array $m): string => '\[' . $m[1] . '\]',
+                    $codepart
+                ) ?? $codepart;
+                $codepart = preg_replace_callback(
+                    '/(?<!\$)\${3}(?!\$)(.+?)(?<!\$)\${3}(?!\$)/s',
+                    static fn(array $m): string => '\(' . $m[1] . '\)',
+                    $codepart
+                ) ?? $codepart;
+                $codeparts[$j] = $codepart;
+            }
+            $preparts[$i] = implode('', $codeparts);
+        }
+        return implode('', $preparts);
+    }
+
+    /**
+     * Formats structured warnings returned by extract_sync_data() / apply_sync_to_problem() into localized strings.
+     *
+     * @param array<int, array{code?: string, detail?: string}> $warnings Structured warnings.
+     * @return array<int, string>
+     */
+    public static function format_warnings(array $warnings): array {
+        $messages = [];
+        foreach ($warnings as $w) {
+            if (!is_array($w)) {
+                continue;
+            }
+            $code = (string)($w['code'] ?? '');
+            $detail = (string)($w['detail'] ?? '');
+            if ($code === 'statement_missing') {
+                $messages[] = get_string('warn_sync_statement_missing', 'mod_contester');
+            } else if ($code === 'statement_pdf_fallback') {
+                $messages[] = get_string('warn_sync_statement_pdf_fallback', 'mod_contester', $detail);
+            } else if ($code === 'statement_binary_fallback') {
+                $messages[] = get_string('warn_sync_statement_binary_fallback', 'mod_contester', $detail);
+            } else if ($code === 'bridge_warning' && $detail !== '') {
+                $messages[] = get_string('warn_sync_bridge_warning', 'mod_contester', $detail);
+            } else if ($detail !== '') {
+                $messages[] = $detail;
+            }
+        }
+        return $messages;
     }
 
     /**
@@ -139,16 +268,19 @@ class problem_sync {
      * @param array $syncresp Decoded response from bridge_client::sync_problem().
      * @param int|null $existingproblemid Optional existing contester_problems.id.
      * @param int|null $forcedbid Optional explicit dbid when creating or updating.
+     * @param array $warnings Output parameter populated with structured sync warnings.
      * @return \stdClass Saved contester_problems record.
      */
     public static function apply_sync_to_problem(
         array $syncresp,
         ?int $existingproblemid = null,
-        ?int $forcedbid = null
+        ?int $forcedbid = null,
+        array &$warnings = []
     ): \stdClass {
         global $DB;
 
         $data = self::extract_sync_data($syncresp);
+        $warnings = $data['warnings'];
 
         $existing = null;
         if ($existingproblemid !== null && $existingproblemid > 0) {
@@ -157,7 +289,8 @@ class problem_sync {
             $existing = $DB->get_record('contester_problems', ['dbid' => $forcedbid]);
         }
         if (!$existing && $data['backend_ref'] !== '') {
-            $existing = $DB->get_record('contester_problems', ['backend_ref' => $data['backend_ref']]);
+            $matches = $DB->get_records('contester_problems', ['backend_ref' => $data['backend_ref']], 'id ASC', '*', 0, 1);
+            $existing = $matches ? reset($matches) : null;
         }
 
         $tx = $DB->start_delegated_transaction();
@@ -237,8 +370,11 @@ class problem_sync {
 
         $doc = new \DOMDocument('1.0', 'UTF-8');
         $prev = libxml_use_internal_errors(true);
-        $wrapped = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>';
-        $loaded = $doc->loadHTML($wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        $wrapped = '<?xml encoding="utf-8" ?>' . "\n"
+            . '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>'
+            . $html
+            . '</body></html>';
+        $loaded = $doc->loadHTML($wrapped, LIBXML_NONET);
         libxml_clear_errors();
         libxml_use_internal_errors($prev);
 
@@ -278,11 +414,13 @@ class problem_sync {
         };
 
         $legend = $extract('legend', false);
+        $interaction = $extract('interaction', false);
         $input = $extract('input-specification', true);
         $output = $extract('output-specification', true);
+        $scoring = $extract('scoring', false);
         $notes = $extract('notes', false);
 
-        if ($legend === '' && $input === '' && $output === '') {
+        if ($legend === '' && $interaction === '' && $input === '' && $output === '' && $scoring === '') {
             $body = $doc->getElementsByTagName('body')->item(0);
             if ($body) {
                 $inner = '';
@@ -294,8 +432,9 @@ class problem_sync {
             return [$html, '', ''];
         }
 
-        if ($notes !== '') {
-            $output = trim($output . "\n" . $notes);
+        $extras = array_filter([$interaction, $scoring, $notes], static fn(string $s): bool => $s !== '');
+        if (!empty($extras)) {
+            $output = trim($output . ($output !== '' ? "\n" : '') . implode("\n", $extras));
         }
 
         return [$legend, $input, $output];
