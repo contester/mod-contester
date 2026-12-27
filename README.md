@@ -39,6 +39,11 @@ Configure under **Site administration → Plugins → Activity modules → Conte
 - `mod/contester:rejudge`: Trigger single-submit, per-problem, or whole-contest rejudges and recalculate grades.
 - `mod/contester:editproblems`: Edit problem statements, manage global tags, upload/sync problems, and view `bridge_status.php`.
 
+## Documentation
+
+- [Polygon problem import & upload guide (English)](docs/polygon-guide.md)
+- [Инструкция по добавлению задач из Polygon (Русский)](docs/polygon-guide.ru.md)
+
 ## Upgrade Notes
 
 - Upgrade from v1 runs DB migrations in `db/upgrade.php` adding `show_checker_msg` / `grademode` on `contester`, `backend_ref` / `backend_revision` / `timelimit_ms` / `memorylimit_bytes` / `statement_format` on `contester_problems`, and `source_size` / `source_digest` on `contester_submits` without removing legacy `solution` data until backfill is complete.
