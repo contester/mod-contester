@@ -253,3 +253,42 @@ html.contester-dragging * {
     font-size: 1rem;
     font-style: italic;
 }
+
+.contester-problem-switcher .contester-problem-pill {
+    min-inline-size: 2rem;
+    text-align: center;
+}
+
+.contester-problem-pill-current {
+    font-weight: 700;
+    box-shadow: 0 0 0 2px var(--bs-body-bg, #fff), 0 0 0 4px var(--bs-primary, #0d6efd);
+}
+
+.contester-problem-pager .contester-pager-link {
+    max-inline-size: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.contester-problem-pager .contester-pager-spacer {
+    min-inline-size: 1px;
+}
+
+.contester-disclosure {
+    scroll-margin-top: 4rem;
+}
+
+.contester-disclosure > summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.25rem 0.35rem;
+}
+
+.contester-disclosure[open] > summary {
+    margin-bottom: 0.75rem;
+}
+
+#contester-used-in {
+    scroll-margin-top: 4rem;
+}

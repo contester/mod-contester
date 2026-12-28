@@ -37,6 +37,103 @@ $problem = \mod_contester\local\access::verify_problem_map((int)$contester->id, 
 $url = new moodle_url('/mod/contester/problem.php', ['a' => $contester->id, 'pid' => $pid]);
 contester_page_header($cm, $course, $contester, $context, $url, $problem->name, 'view');
 
+$contestproblems = array_values($DB->get_records_sql(
+    'SELECT pm.id AS pm_id, p.id AS problemid, p.dbid, p.name
+       FROM {contester_problemmap} pm
+       JOIN {contester_problems} p ON p.id = pm.problemid
+      WHERE pm.contesterid = ?
+      ORDER BY pm.sortorder ASC, pm.id ASC',
+    [(int)$contester->id]
+));
+$problemnav = \mod_contester\local\problem_order::compute_navigation($contestproblems, (int)$problem->mapid);
+$navdbids = array_values(array_map(static fn(array $item): int => (int)$item['dbid'], $problemnav['items']));
+$problemstatuses = \mod_contester\local\scoring::get_user_problem_statuses((int)$contester->id, (int)$USER->id, $navdbids);
+
+if ($problemnav['total'] > 1) {
+    $switcherparts = [];
+    if ($problemnav['prev'] !== null) {
+        $prevlabel = get_string('prevproblem', 'mod_contester') . ': ' . $problemnav['prev']['name'];
+        $switcherparts[] = html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problemnav['prev']['pm_id']]),
+            '←',
+            [
+                'class' => 'btn btn-sm btn-outline-secondary contester-problem-pill',
+                'title' => $prevlabel,
+                'aria-label' => $prevlabel,
+            ]
+        );
+    } else {
+        $switcherparts[] = html_writer::span(
+            '←',
+            'btn btn-sm btn-outline-secondary contester-problem-pill disabled',
+            ['aria-disabled' => 'true']
+        );
+    }
+
+    foreach ($problemnav['items'] as $navitem) {
+        $iscurrent = ((int)$navitem['pm_id'] === (int)$problem->mapid);
+        $st = $problemstatuses[(int)$navitem['dbid']] ?? null;
+        if (is_array($st) && !empty($st['correct'])) {
+            $btnclass = $iscurrent ? 'btn-success' : 'btn-outline-success';
+            $statuslabel = (string)($st['text'] ?? \mod_contester\local\verdict::label(\mod_contester\local\verdict::ACCEPTED));
+        } else if (is_array($st) && !empty($st['pending'])) {
+            $btnclass = $iscurrent ? 'btn-info' : 'btn-outline-info';
+            $statuslabel = \mod_contester\local\verdict::label(\mod_contester\local\verdict::QUEUED);
+        } else if (is_array($st) && (!empty($st['attempted']) || !empty($st['has_attempts']))) {
+            $btnclass = $iscurrent ? 'btn-danger' : 'btn-outline-danger';
+            $statuslabel = !empty($st['attempted'])
+                ? (string)($st['text'] ?? \mod_contester\local\verdict::label(\mod_contester\local\verdict::WRONG_ANSWER))
+                : \mod_contester\local\verdict::label(\mod_contester\local\verdict::COMPILE_ERROR);
+        } else {
+            $btnclass = $iscurrent ? 'btn-primary' : 'btn-outline-secondary';
+            $statuslabel = get_string('notsubmitted', 'mod_contester');
+        }
+
+        $pilltitle = $navitem['number'] . '. ' . $navitem['name'] . ' — ' . $statuslabel;
+        $pillattrs = [
+            'class' => 'btn btn-sm contester-problem-pill ' . $btnclass . ($iscurrent ? ' contester-problem-pill-current' : ''),
+            'title' => $pilltitle,
+            'aria-label' => $pilltitle,
+        ];
+        if ($iscurrent) {
+            $pillattrs['aria-current'] = 'page';
+        }
+        $switcherparts[] = html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$navitem['pm_id']]),
+            (string)(int)$navitem['number'],
+            $pillattrs
+        );
+    }
+
+    if ($problemnav['next'] !== null) {
+        $nextlabel = get_string('nextproblem', 'mod_contester') . ': ' . $problemnav['next']['name'];
+        $switcherparts[] = html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problemnav['next']['pm_id']]),
+            '→',
+            [
+                'class' => 'btn btn-sm btn-outline-secondary contester-problem-pill',
+                'title' => $nextlabel,
+                'aria-label' => $nextlabel,
+            ]
+        );
+    } else {
+        $switcherparts[] = html_writer::span(
+            '→',
+            'btn btn-sm btn-outline-secondary contester-problem-pill disabled',
+            ['aria-disabled' => 'true']
+        );
+    }
+
+    echo html_writer::tag(
+        'nav',
+        implode(' ', $switcherparts),
+        [
+            'class' => 'contester-problem-switcher d-flex flex-wrap align-items-center gap-1 mb-3',
+            'aria-label' => get_string('problemnavigation', 'mod_contester'),
+        ]
+    );
+}
+
 $meta = [];
 $iomethodmode = (int)$contester->iomethodmode;
 $iolabels = [];
@@ -124,6 +221,39 @@ if ($tags) {
     echo html_writer::div(
         html_writer::tag('strong', s(get_string('tags', 'mod_contester')) . ': ') . implode(' ', $tagbadges),
         'contester-tags mb-3'
+    );
+}
+
+if ($problemnav['total'] > 1) {
+    $prevblock = $problemnav['prev'] !== null
+        ? html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problemnav['prev']['pm_id']]),
+            '← ' . s(get_string('prevproblem', 'mod_contester') . ': ' . $problemnav['prev']['name']),
+            ['class' => 'btn btn-outline-secondary btn-sm contester-pager-link']
+        )
+        : html_writer::div('', 'contester-pager-spacer');
+
+    $listblock = html_writer::link(
+        new moodle_url('/mod/contester/view.php', ['a' => (int)$contester->id]),
+        s(get_string('problemlist', 'mod_contester')),
+        ['class' => 'btn btn-outline-secondary btn-sm']
+    );
+
+    $nextblock = $problemnav['next'] !== null
+        ? html_writer::link(
+            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$problemnav['next']['pm_id']]),
+            s(get_string('nextproblem', 'mod_contester') . ': ' . $problemnav['next']['name']) . ' →',
+            ['class' => 'btn btn-outline-secondary btn-sm contester-pager-link']
+        )
+        : html_writer::div('', 'contester-pager-spacer');
+
+    echo html_writer::tag(
+        'nav',
+        $prevblock . $listblock . $nextblock,
+        [
+            'class' => 'contester-problem-pager d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3 mt-4 mb-2',
+            'aria-label' => get_string('problemnavigation', 'mod_contester'),
+        ]
     );
 }
 

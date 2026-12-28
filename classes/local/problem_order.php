@@ -228,6 +228,56 @@ class problem_order {
     }
 
     /**
+     * Computes prev/current/next navigation metadata for an ordered contest problem list.
+     *
+     * Pure helper safe to invoke without Moodle bootstrap.
+     *
+     * @param array<int, array|object> $problems Ordered problems containing pm_id (or id), name, and optional dbid.
+     * @param int $currentmapid Active contester_problemmap.id.
+     * @return array{
+     *   index: int,
+     *   total: int,
+     *   prev: ?array{pm_id: int, dbid: int, name: string, number: int},
+     *   current: ?array{pm_id: int, dbid: int, name: string, number: int},
+     *   next: ?array{pm_id: int, dbid: int, name: string, number: int},
+     *   items: array<int, array{pm_id: int, dbid: int, name: string, number: int}>
+     * }
+     */
+    public static function compute_navigation(array $problems, int $currentmapid): array {
+        $items = [];
+        $index = -1;
+        $num = 1;
+        foreach ($problems as $row) {
+            $arr = is_object($row) ? get_object_vars($row) : $row;
+            $pmid = isset($arr['pm_id']) ? (int)$arr['pm_id'] : (int)($arr['id'] ?? 0);
+            if ($pmid <= 0) {
+                continue;
+            }
+            $item = [
+                'pm_id' => $pmid,
+                'dbid' => (int)($arr['dbid'] ?? 0),
+                'name' => (string)($arr['name'] ?? ''),
+                'number' => $num,
+            ];
+            if ($pmid === $currentmapid && $index === -1) {
+                $index = count($items);
+            }
+            $items[] = $item;
+            $num++;
+        }
+
+        $total = count($items);
+        return [
+            'index' => $index,
+            'total' => $total,
+            'prev' => ($index > 0) ? $items[$index - 1] : null,
+            'current' => ($index >= 0 && $index < $total) ? $items[$index] : null,
+            'next' => ($index >= 0 && $index + 1 < $total) ? $items[$index + 1] : null,
+            'items' => $items,
+        ];
+    }
+
+    /**
      * Compacts sortorder values for a contest to contiguous 1..N.
      *
      * @param int $contesterid Contester instance ID.

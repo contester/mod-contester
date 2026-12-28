@@ -166,6 +166,33 @@ assert_eq(problem_order::compute_moved_ids([10, 20, 30], 30, 'down'), [10, 20, 3
 assert_eq(problem_order::compute_moved_ids([10, 20, 30], 999, 'up'), [10, 20, 30], 'move missing id is no-op');
 assert_eq(problem_order::compute_moved_ids([10, 20, 30], 20, 'sideways'), [10, 20, 30], 'move invalid dir is no-op');
 
+$navList = [
+    (object)['pm_id' => 101, 'dbid' => 1, 'name' => 'A+B'],
+    ['pm_id' => 102, 'dbid' => 2, 'name' => 'Sort'],
+    (object)['id' => 103, 'dbid' => 3, 'name' => 'Graphs'],
+];
+$navFirst = problem_order::compute_navigation($navList, 101);
+assert_eq($navFirst['index'], 0, 'nav first index=0');
+assert_eq($navFirst['total'], 3, 'nav total=3');
+assert_eq($navFirst['prev'], null, 'nav first has no prev');
+assert_eq($navFirst['current']['number'], 1, 'nav first number=1');
+assert_eq($navFirst['next']['pm_id'], 102, 'nav first next=102');
+
+$navMid = problem_order::compute_navigation($navList, 102);
+assert_eq($navMid['prev']['pm_id'], 101, 'nav mid prev=101');
+assert_eq($navMid['next']['pm_id'], 103, 'nav mid next=103');
+assert_eq($navMid['next']['name'], 'Graphs', 'nav mid next name=Graphs');
+
+$navLast = problem_order::compute_navigation($navList, 103);
+assert_eq($navLast['prev']['pm_id'], 102, 'nav last prev=102');
+assert_eq($navLast['next'], null, 'nav last has no next');
+
+$navMiss = problem_order::compute_navigation($navList, 999);
+assert_eq($navMiss['index'], -1, 'nav missing index=-1');
+assert_eq($navMiss['prev'], null, 'nav missing prev=null');
+assert_eq($navMiss['current'], null, 'nav missing current=null');
+assert_eq($navMiss['next'], null, 'nav missing next=null');
+
 // --- 3. Statement assets tests ---
 $imgRes = statement_assets::rewrite_img_task_urls(
     '<p><img src="http://school.sgu.ru/file.php/1/img_task/tree.png"><img src="https://school.sgu.ru/file.php/1/img_task/435.gif"><img src="https://example.org/keep.png"></p>'
