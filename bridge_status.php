@@ -82,8 +82,12 @@ try {
     $capserror = $e->getMessage();
 }
 
+$statsurl = ($id > 0 || $a > 0)
+    ? new moodle_url('/mod/contester/stats.php', ['a' => (int)$contester->id])
+    : new moodle_url('/mod/contester/stats.php');
 echo html_writer::div(
-    html_writer::link($url, get_string('refresh', 'mod_contester'), ['class' => 'btn btn-secondary btn-sm']),
+    html_writer::link($url, get_string('refresh', 'mod_contester'), ['class' => 'btn btn-secondary btn-sm']) . ' ' .
+    html_writer::link($statsurl, get_string('langstats', 'mod_contester'), ['class' => 'btn btn-outline-primary btn-sm']),
     'mb-3'
 );
 

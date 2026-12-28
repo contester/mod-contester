@@ -292,3 +292,8 @@ html.contester-dragging * {
 #contester-used-in {
     scroll-margin-top: 4rem;
 }
+
+.contester-stats-chart {
+    max-inline-size: 100%;
+    overflow-x: auto;
+}

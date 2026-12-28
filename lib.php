@@ -342,6 +342,13 @@ function contester_extend_settings_navigation(settings_navigation $settingsnav, 
             null,
             'contester_bridge'
         );
+        $contesternode->add(
+            get_string('langstats', 'mod_contester'),
+            new moodle_url('/mod/contester/stats.php', ['id' => $cmid]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'contester_stats'
+        );
     }
 
     if (isloggedin() && !isguestuser() && has_capability('mod/contester:view', $context)) {

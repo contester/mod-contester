@@ -19,6 +19,7 @@ require_once $root . '/classes/local/scoring.php';
 require_once $root . '/classes/local/problem_order.php';
 require_once $root . '/classes/local/problem_usage.php';
 require_once $root . '/classes/local/user_history.php';
+require_once $root . '/classes/local/stats.php';
 require_once $root . '/classes/local/statement_assets.php';
 require_once $root . '/classes/local/problem_sync.php';
 
@@ -26,6 +27,7 @@ use mod_contester\local\bridge_client;
 use mod_contester\local\bridge_exception;
 use mod_contester\local\problem_order;
 use mod_contester\local\problem_usage;
+use mod_contester\local\stats;
 use mod_contester\local\user_history;
 use mod_contester\local\problem_ref;
 use mod_contester\local\problem_sync;
@@ -257,6 +259,39 @@ $drBad = user_history::parse_date_range('2026-02-31', 'not-a-date', $utc);
 assert_eq($drBad['invalid'], true, 'invalid dates flagged');
 assert_eq($drBad['from_uts'], null, 'invalid from null');
 assert_eq($drBad['to_uts'], null, 'invalid to null');
+
+// --- 2f. Language statistics pure helper tests ---
+$langStats = stats::build_language_rows([
+    ['langid' => 1, 'langname' => 'C++ (g++)', 'langext' => 'g++', 'langdisplay' => 10, 'total_submits' => 60, 'accepted_submits' => 30, 'unique_users' => 15],
+    ['langid' => 2, 'langname' => 'Old Pascal', 'langext' => 'dpr', 'langdisplay' => null, 'total_submits' => 40, 'accepted_submits' => 10, 'unique_users' => 8],
+], 20);
+assert_eq($langStats['totals'], ['total_submits' => 100, 'accepted_submits' => 40, 'ac_pct' => 40.0, 'unique_users' => 20], 'stats totals');
+assert_eq($langStats['rows'][0]['name'], 'C++ (g++)', 'stats sorted desc by submits');
+assert_eq($langStats['rows'][0]['share_pct'], 60.0, 'stats share_pct 60%');
+assert_eq($langStats['rows'][0]['ac_pct'], 50.0, 'stats ac_pct 50%');
+assert_eq($langStats['rows'][0]['archived'], false, 'active language not archived');
+assert_eq($langStats['rows'][1]['archived'], true, 'null display language marked archived');
+assert_eq($langStats['rows'][1]['share_pct'], 40.0, 'archived language kept individually');
+assert_eq($langStats['rows'][1]['ac_pct'], 25.0, 'archived language ac_pct 25%');
+
+$emptyStats = stats::build_language_rows([], 0);
+assert_eq($emptyStats['totals']['ac_pct'], 0.0, 'empty stats no division by zero');
+
+$yearly = stats::build_yearly_breakdown([
+    ['year' => 2025, 'langid' => 1, 'langname' => 'C++', 'langext' => 'g++', 'langdisplay' => 10, 'total_submits' => 30, 'accepted_submits' => 15, 'unique_users' => 10],
+    ['year' => 2026, 'langid' => 1, 'langname' => 'C++', 'langext' => 'g++', 'langdisplay' => 10, 'total_submits' => 40, 'accepted_submits' => 20, 'unique_users' => 12],
+    ['year' => 2026, 'langid' => 2, 'langname' => 'Old Pascal', 'langext' => 'dpr', 'langdisplay' => null, 'total_submits' => 10, 'accepted_submits' => 2, 'unique_users' => 3],
+], [2025 => 10, 2026 => 14]);
+assert_eq($yearly['years_asc'], [2025, 2026], 'yearly years_asc');
+assert_eq($yearly['years_desc'], [2026, 2025], 'yearly years_desc');
+assert_eq($yearly['languages'][0]['langid'], 1, 'yearly languages sorted by total');
+assert_eq($yearly['languages'][1]['archived'], true, 'yearly archived preserved');
+assert_eq($yearly['year_totals'][2026], ['total_submits' => 50, 'accepted_submits' => 22, 'ac_pct' => 44.0, 'unique_users' => 14], 'yearly 2026 totals');
+assert_eq($yearly['matrix'][2026][1]['share_pct'], 80.0, 'yearly 2026 C++ share 80%');
+assert_eq($yearly['matrix'][2026][2]['share_pct'], 20.0, 'yearly 2026 Pascal share 20%');
+assert_true(stats::year_sql_expr('postgres') !== null, 'postgres year SQL expr');
+assert_true(stats::year_sql_expr('mysql') !== null, 'mysql year SQL expr');
+assert_eq(stats::year_sql_expr('sqlite'), null, 'sqlite uses fallback');
 
 // --- 3. Statement assets tests ---
 $imgRes = statement_assets::rewrite_img_task_urls(
