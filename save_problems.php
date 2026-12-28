@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Saves mapped problems and contest settings for a contester instance.
+ * Saves mapped problems, ordering, and contest settings for a contester instance.
  *
  * @package    mod_contester
  * @copyright  2026 SGU Contester Team
@@ -38,6 +38,25 @@ if (!\mod_contester\local\access::can_manage_problems($context)) {
 
 require_sesskey();
 
+$moveup = optional_param('move_up', 0, PARAM_INT);
+$movedown = optional_param('move_down', 0, PARAM_INT);
+if ($moveup > 0 || $movedown > 0) {
+    $targetmapid = $moveup > 0 ? $moveup : $movedown;
+    $direction = $moveup > 0 ? 'up' : 'down';
+    \mod_contester\local\problem_order::move((int)$contester->id, $targetmapid, $direction);
+    redirect(
+        new moodle_url('/mod/contester/problems_details.php', ['a' => (int)$contester->id]),
+        get_string('orderupdated', 'mod_contester'),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
+
+$order = optional_param_array('probsorder', [], PARAM_INT);
+if (!empty($order)) {
+    \mod_contester\local\problem_order::save_order((int)$contester->id, $order);
+}
+
 $dels = optional_param_array('probsdel', [], PARAM_INT);
 foreach ($dels as $problemid) {
     if ($problemid > 0) {
@@ -56,13 +75,10 @@ foreach ($adds as $problemid) {
     if (!$DB->record_exists('contester_problems', ['id' => $problemid])) {
         continue;
     }
-    if (!$DB->record_exists('contester_problemmap', ['problemid' => $problemid, 'contesterid' => (int)$contester->id])) {
-        $mapping = new stdClass();
-        $mapping->problemid = $problemid;
-        $mapping->contesterid = (int)$contester->id;
-        $DB->insert_record('contester_problemmap', $mapping);
-    }
+    \mod_contester\local\problem_order::add_problem((int)$contester->id, $problemid);
 }
+
+\mod_contester\local\problem_order::normalize((int)$contester->id);
 
 $freeview = optional_param('freeview', 0, PARAM_INT) ? 1 : 0;
 $viewown = optional_param('viewown', 0, PARAM_INT) ? 1 : 0;

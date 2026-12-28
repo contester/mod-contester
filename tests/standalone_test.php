@@ -16,11 +16,13 @@ require_once $root . '/classes/local/bridge_client.php';
 require_once $root . '/classes/local/problem_ref.php';
 require_once $root . '/classes/local/verdict.php';
 require_once $root . '/classes/local/scoring.php';
+require_once $root . '/classes/local/problem_order.php';
 require_once $root . '/classes/local/statement_assets.php';
 require_once $root . '/classes/local/problem_sync.php';
 
 use mod_contester\local\bridge_client;
 use mod_contester\local\bridge_exception;
+use mod_contester\local\problem_order;
 use mod_contester\local\problem_ref;
 use mod_contester\local\problem_sync;
 use mod_contester\local\scoring;
@@ -117,6 +119,52 @@ $perProb = [
 assert_eq(scoring::compute_contest_grade($perProb, 4, scoring::GRADEMODE_ATTEMPT_DECAY, 100.0), 33.33, 'grademode attempt decay (40/120*100)');
 assert_eq(scoring::compute_contest_grade($perProb, 4, scoring::GRADEMODE_SOLVED_COUNT, 100.0), 25.0, 'grademode solved count (1/4*100)');
 assert_eq(scoring::compute_contest_grade($perProb, 4, scoring::GRADEMODE_BEST_RATIO, 100.0), 37.5, 'grademode best ratio (1.5/4*100)');
+
+// --- 2b. Journal sorting tests ---
+$journalInput = [
+    10 => [
+        'user' => (object)['id' => 10, 'lastname' => 'Петров', 'firstname' => 'Алексей'],
+        'problems' => [],
+        'solved' => 2,
+        'total_points' => 50.0,
+    ],
+    20 => [
+        'user' => (object)['id' => 20, 'lastname' => 'Абрамов', 'firstname' => 'Борис'],
+        'problems' => [],
+        'solved' => 1,
+        'total_points' => 29.0,
+    ],
+    30 => [
+        'user' => (object)['id' => 30, 'lastname' => 'Иванов', 'firstname' => 'Сергей'],
+        'problems' => [],
+        'solved' => 2,
+        'total_points' => 55.0,
+    ],
+    40 => [
+        'user' => (object)['id' => 40, 'lastname' => 'Борисов', 'firstname' => 'Дмитрий'],
+        'problems' => [],
+        'solved' => 2,
+        'total_points' => 55.0,
+    ],
+];
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput)), [20, 40, 30, 10], 'journal default sort is alphabetical ascending');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'name', 'desc')), [10, 30, 40, 20], 'journal name desc reverses alpha');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'solved')), [40, 30, 10, 20], 'journal solved desc ties by points then alpha');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'solved', 'asc')), [20, 10, 40, 30], 'journal solved asc ties by points asc then alpha asc');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'points')), [40, 30, 10, 20], 'journal points desc ties by solved then alpha');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'points', 'asc')), [20, 10, 40, 30], 'journal points asc ties by solved asc then alpha asc');
+assert_eq(array_keys(scoring::sort_journal_entries($journalInput, 'bogus', 'bogus')), [20, 40, 30, 10], 'journal invalid sort falls back to name asc');
+
+// --- 2c. Problem order tests ---
+assert_eq(problem_order::compute_reordered_ids([10, 20, 30, 40], [30, 10, 40, 20]), [30, 10, 40, 20], 'reordered exact permutation');
+assert_eq(problem_order::compute_reordered_ids([10, 20, 30], [30, 999, 30, 0]), [30, 10, 20], 'reordered drops invalid/dupes and appends omitted');
+assert_eq(problem_order::compute_reordered_ids([10, 20, 30], []), [10, 20, 30], 'reordered empty keeps current');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 20, 'up'), [20, 10, 30], 'move middle up');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 20, 'down'), [10, 30, 20], 'move middle down');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 10, 'up'), [10, 20, 30], 'move first up is no-op');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 30, 'down'), [10, 20, 30], 'move last down is no-op');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 999, 'up'), [10, 20, 30], 'move missing id is no-op');
+assert_eq(problem_order::compute_moved_ids([10, 20, 30], 20, 'sideways'), [10, 20, 30], 'move invalid dir is no-op');
 
 // --- 3. Statement assets tests ---
 $imgRes = statement_assets::rewrite_img_task_urls(

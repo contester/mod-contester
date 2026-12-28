@@ -134,11 +134,7 @@ if ($data = $mform->get_data()) {
         if ($saved !== null) {
             $addedtocontest = false;
             if ($addtocontest) {
-                if (!$DB->record_exists('contester_problemmap', ['contesterid' => (int)$contester->id, 'problemid' => (int)$saved->id])) {
-                    $DB->insert_record('contester_problemmap', (object)[
-                        'contesterid' => (int)$contester->id,
-                        'problemid' => (int)$saved->id,
-                    ]);
+                if (\mod_contester\local\problem_order::add_problem((int)$contester->id, (int)$saved->id)) {
                     $addedtocontest = true;
                 }
             }

@@ -266,6 +266,101 @@ class scoring {
     }
 
     /**
+     * Compares two Moodle user objects alphabetically by lastname, firstname, then id.
+     *
+     * Uses PHP intl Collator (ru_RU, case-insensitive) when available so Cyrillic
+     * ordering matches natural Russian alphabetical order.
+     *
+     * @param \stdClass $a First user record.
+     * @param \stdClass $b Second user record.
+     * @return int
+     */
+    private static function compare_user_names(\stdClass $a, \stdClass $b): int {
+        static $collator = null;
+        static $collatorchecked = false;
+        if (!$collatorchecked) {
+            $collatorchecked = true;
+            if (class_exists(\Collator::class)) {
+                $col = \Collator::create('ru_RU');
+                if ($col !== null) {
+                    $col->setStrength(\Collator::SECONDARY);
+                    $collator = $col;
+                }
+            }
+        }
+
+        $cmpstr = static function (string $left, string $right) use ($collator): int {
+            if ($collator !== null) {
+                $res = $collator->compare($left, $right);
+                if ($res !== false) {
+                    return $res;
+                }
+            }
+            $l = function_exists('mb_strtolower') ? mb_strtolower($left, 'UTF-8') : strtolower($left);
+            $r = function_exists('mb_strtolower') ? mb_strtolower($right, 'UTF-8') : strtolower($right);
+            return strcmp($l, $r);
+        };
+
+        $cmp = $cmpstr((string)($a->lastname ?? ''), (string)($b->lastname ?? ''));
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+        $cmp = $cmpstr((string)($a->firstname ?? ''), (string)($b->firstname ?? ''));
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+        return ((int)($a->id ?? 0)) <=> ((int)($b->id ?? 0));
+    }
+
+    /**
+     * Sorts journal rows returned by get_contest_journal() while preserving user ID keys.
+     *
+     * Pure helper safe to invoke without Moodle bootstrap.
+     *
+     * @param array<int, array{user: \stdClass, problems: array<int, array>, solved: int, total_points: float}> $journal Journal rows.
+     * @param string $sort One of 'name' (default), 'solved', or 'points'.
+     * @param string $dir Optional direction: 'asc' or 'desc'. Defaults to 'asc' for 'name' and 'desc' for numeric columns.
+     * @return array<int, array{user: \stdClass, problems: array<int, array>, solved: int, total_points: float}>
+     */
+    public static function sort_journal_entries(array $journal, string $sort = 'name', string $dir = ''): array {
+        if ($sort !== 'solved' && $sort !== 'points') {
+            $sort = 'name';
+        }
+        if ($dir !== 'asc' && $dir !== 'desc') {
+            $dir = ($sort === 'name') ? 'asc' : 'desc';
+        }
+        $factor = ($dir === 'desc') ? -1 : 1;
+
+        uasort($journal, static function (array $a, array $b) use ($sort, $factor): int {
+            if ($sort === 'solved') {
+                $cmp = ((int)($a['solved'] ?? 0)) <=> ((int)($b['solved'] ?? 0));
+                if ($cmp !== 0) {
+                    return $factor * $cmp;
+                }
+                $cmp = ((float)($a['total_points'] ?? 0.0)) <=> ((float)($b['total_points'] ?? 0.0));
+                if ($cmp !== 0) {
+                    return $factor * $cmp;
+                }
+                return self::compare_user_names($a['user'], $b['user']);
+            }
+            if ($sort === 'points') {
+                $cmp = ((float)($a['total_points'] ?? 0.0)) <=> ((float)($b['total_points'] ?? 0.0));
+                if ($cmp !== 0) {
+                    return $factor * $cmp;
+                }
+                $cmp = ((int)($a['solved'] ?? 0)) <=> ((int)($b['solved'] ?? 0));
+                if ($cmp !== 0) {
+                    return $factor * $cmp;
+                }
+                return self::compare_user_names($a['user'], $b['user']);
+            }
+            return $factor * self::compare_user_names($a['user'], $b['user']);
+        });
+
+        return $journal;
+    }
+
+    /**
      * Fetches journal rows for all students matching the filter in one batch query.
      *
      * @param \stdClass $contester Contester record.

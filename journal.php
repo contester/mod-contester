@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Displays the contest scoreboard/journal with batched scoring queries.
+ * Displays the contest scoreboard/journal with batched scoring queries and sorting.
  *
  * @package    mod_contester
  * @copyright  2026 SGU Contester Team
@@ -31,7 +31,13 @@ $a = optional_param('a', 0, PARAM_INT);
 $groupraw = optional_param('group', '0', PARAM_ALPHANUM);
 $datetimefrom = trim(optional_param('datetime_from', '', PARAM_TEXT));
 $datetimeto = trim(optional_param('datetime_to', '', PARAM_TEXT));
+$sortraw = optional_param('sort', 'name', PARAM_ALPHA);
+$dirraw = optional_param('dir', '', PARAM_ALPHA);
 $action = optional_param('action', '', PARAM_ALPHANUMEXT);
+
+$sort = in_array($sortraw, ['name', 'solved', 'points'], true) ? $sortraw : 'name';
+$dir = in_array($dirraw, ['asc', 'desc'], true) ? $dirraw : ($sort === 'name' ? 'asc' : 'desc');
+$ariasort = ($dir === 'desc') ? 'descending' : 'ascending';
 
 [$cm, $course, $contester, $context] = \mod_contester\local\access::resolve_context($id, $a);
 require_login($course, true, $cm);
@@ -52,6 +58,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $action === 'recalc_grades'
             'group' => $groupid,
             'datetime_from' => $datetimefrom,
             'datetime_to' => $datetimeto,
+            'sort' => $sort,
+            'dir' => $dir,
         ]),
         get_string('gradesrecalculated', 'mod_contester'),
         null,
@@ -64,6 +72,8 @@ $url = new moodle_url('/mod/contester/journal.php', [
     'group' => $groupid,
     'datetime_from' => $datetimefrom,
     'datetime_to' => $datetimeto,
+    'sort' => $sort,
+    'dir' => $dir,
 ]);
 contester_page_header($cm, $course, $contester, $context, $url, get_string('journal', 'mod_contester'), 'journal');
 
@@ -109,7 +119,7 @@ echo html_writer::start_tag('form', [
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
 echo html_writer::start_div('row g-2 align-items-end');
 
-echo html_writer::start_div('col-md-3');
+echo html_writer::start_div('col-lg-3 col-md-6');
 echo html_writer::tag('label', s(get_string('group', 'mod_contester')), ['for' => 'journal-group', 'class' => 'form-label']);
 echo html_writer::start_tag('select', ['name' => 'group', 'id' => 'journal-group', 'class' => 'form-select']);
 echo html_writer::tag('option', '---', ['value' => '0'] + ($groupid === 0 ? ['selected' => 'selected'] : []));
@@ -123,7 +133,7 @@ foreach ($groups as $grp) {
 echo html_writer::end_tag('select');
 echo html_writer::end_div();
 
-echo html_writer::start_div('col-md-3');
+echo html_writer::start_div('col-lg-3 col-md-6');
 echo html_writer::tag('label', s(get_string('datefrom', 'mod_contester')), ['for' => 'datetime_from', 'class' => 'form-label']);
 echo html_writer::empty_tag('input', [
     'type' => 'datetime-local',
@@ -134,7 +144,7 @@ echo html_writer::empty_tag('input', [
 ]);
 echo html_writer::end_div();
 
-echo html_writer::start_div('col-md-3');
+echo html_writer::start_div('col-lg-3 col-md-6');
 echo html_writer::tag('label', s(get_string('to', 'mod_contester')), ['for' => 'datetime_to', 'class' => 'form-label']);
 echo html_writer::empty_tag('input', [
     'type' => 'datetime-local',
@@ -145,7 +155,25 @@ echo html_writer::empty_tag('input', [
 ]);
 echo html_writer::end_div();
 
-echo html_writer::start_div('col-md-3');
+echo html_writer::start_div('col-lg-3 col-md-6');
+echo html_writer::tag('label', s(get_string('sortby', 'mod_contester')), ['for' => 'journal-sort', 'class' => 'form-label']);
+echo html_writer::start_tag('select', ['name' => 'sort', 'id' => 'journal-sort', 'class' => 'form-select']);
+$sortoptions = [
+    'name' => get_string('sort_name', 'mod_contester'),
+    'solved' => get_string('sort_solved', 'mod_contester'),
+    'points' => get_string('sort_points', 'mod_contester'),
+];
+foreach ($sortoptions as $val => $label) {
+    $attrs = ['value' => $val];
+    if ($sort === $val) {
+        $attrs['selected'] = 'selected';
+    }
+    echo html_writer::tag('option', s($label), $attrs);
+}
+echo html_writer::end_tag('select');
+echo html_writer::end_div();
+
+echo html_writer::start_div('col-12 mt-2');
 echo html_writer::tag('button', s(get_string('find', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-primary']);
 echo html_writer::end_div();
 
@@ -173,12 +201,15 @@ if ($canrejudge || $canteacher) {
         'method' => 'post',
         'action' => (new moodle_url('/mod/contester/journal.php'))->out(false),
         'class' => 'd-inline',
+        'id' => 'contester-recalc-form',
     ]);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'a', 'value' => (string)$contester->id]);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'group', 'value' => (string)$groupid]);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'datetime_from', 'value' => $datetimefrom]);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'datetime_to', 'value' => $datetimeto]);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sort', 'value' => $sort, 'id' => 'recalc-sort']);
+    $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'dir', 'value' => $dir, 'id' => 'recalc-dir']);
     $rcform .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'recalc_grades']);
     $rcform .= html_writer::tag('button', s(get_string('recalcgrades', 'mod_contester')), ['type' => 'submit', 'class' => 'btn btn-outline-secondary btn-sm']);
     $rcform .= html_writer::end_tag('form');
@@ -192,41 +223,113 @@ $problems = $DB->get_records_sql(
        FROM {contester_problemmap} pm
        JOIN {contester_problems} p ON p.id = pm.problemid
       WHERE pm.contesterid = ?
-      ORDER BY pm.id ASC',
+      ORDER BY pm.sortorder ASC, pm.id ASC',
     [(int)$contester->id]
 );
 $problemslist = array_values($problems);
 
 $journal = \mod_contester\local\scoring::get_contest_journal($contester, $problemslist, $groupid, $fromuts, $touts);
+$journal = \mod_contester\local\scoring::sort_journal_entries($journal, $sort, $dir);
 
 if (!$journal) {
     echo $OUTPUT->notification(get_string('nosolutions', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
 } else {
-    $table = new html_table();
-    $table->attributes['class'] = 'table table-bordered table-striped table-sm generaltable contester-journal';
+    $tableid = 'contester-journal-table';
+    $captionid = 'contester-journal-caption';
+    $statusid = 'contester-journal-status';
+    $sortabledesc = get_string('sortable_column', 'mod_contester');
 
-    $head = [get_string('student', 'mod_contester')];
+    $rendersortheader = static function (
+        string $key,
+        string $label,
+        string $type,
+        string $defaultdir
+    ) use ($tableid, $sort, $ariasort, $sortabledesc): string {
+        $thattrs = [
+            'scope' => 'col',
+            'data-sort-key' => $key,
+            'data-type' => $type,
+            'data-default-dir' => $defaultdir,
+        ];
+        if ($sort === $key) {
+            $thattrs['aria-sort'] = $ariasort;
+        }
+        $btn = html_writer::tag(
+            'button',
+            s($label) . ' ' . html_writer::span('', 'contester-sort-icon', ['aria-hidden' => 'true']),
+            [
+                'type' => 'button',
+                'class' => 'contester-sort-btn',
+                'commandfor' => $tableid,
+                'command' => '--sort',
+                'aria-description' => $sortabledesc,
+            ]
+        );
+        return html_writer::tag('th', $btn, $thattrs);
+    };
+
+    echo html_writer::div('', 'contester-sr-status', ['id' => $statusid, 'role' => 'status']);
+    echo html_writer::start_div('table-responsive', [
+        'role' => 'region',
+        'aria-labelledby' => $captionid,
+        'tabindex' => '0',
+    ]);
+    echo html_writer::start_tag('table', [
+        'id' => $tableid,
+        'class' => 'table table-bordered table-striped table-sm generaltable contester-journal',
+    ]);
+    echo html_writer::tag(
+        'caption',
+        s($contester->name . ' — ' . get_string('journal', 'mod_contester')),
+        ['id' => $captionid, 'class' => 'visually-hidden']
+    );
+
+    echo html_writer::start_tag('thead');
+    echo html_writer::start_tag('tr');
+    echo $rendersortheader('name', get_string('student', 'mod_contester'), 'text', 'ascending');
     foreach ($problemslist as $pr) {
-        $head[] = html_writer::link(
-            new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$pr->pm_id]),
-            s($pr->name)
+        echo html_writer::tag(
+            'th',
+            html_writer::link(
+                new moodle_url('/mod/contester/problem.php', ['a' => (int)$contester->id, 'pid' => (int)$pr->pm_id]),
+                s($pr->name)
+            ),
+            ['scope' => 'col']
         );
     }
-    $head[] = get_string('totalsolved', 'mod_contester');
-    $head[] = get_string('totalpoints', 'mod_contester');
-    $table->head = $head;
+    echo $rendersortheader('solved', get_string('totalsolved', 'mod_contester'), 'number', 'descending');
+    echo $rendersortheader('points', get_string('totalpoints', 'mod_contester'), 'number', 'descending');
+    echo html_writer::end_tag('tr');
+    echo html_writer::end_tag('thead');
 
+    echo html_writer::start_tag('tbody');
     $currentuid = (int)$USER->id;
     foreach ($journal as $uid => $entry) {
         $userobj = $entry['user'];
         $studentid = (int)$uid;
-        $studentlabel = s(fullname($userobj));
-        $row = new html_table_row();
-        $row->cells[] = new html_table_cell(
+        $studentfullname = fullname($userobj);
+        $sortname = trim(((string)($userobj->lastname ?? '')) . ' ' . ((string)($userobj->firstname ?? '')));
+        if ($sortname === '') {
+            $sortname = $studentfullname;
+        }
+        $solved = (int)($entry['solved'] ?? 0);
+        $pts = (float)($entry['total_points'] ?? 0.0);
+        $ptsformatted = number_format($pts, 2, '.', '');
+
+        echo html_writer::start_tag('tr', [
+            'data-sort-name' => $sortname,
+            'data-sort-solved' => (string)$solved,
+            'data-sort-points' => $ptsformatted,
+            'data-sort-uid' => (string)$studentid,
+        ]);
+
+        echo html_writer::tag(
+            'td',
             html_writer::link(
                 new moodle_url('/user/view.php', ['id' => $studentid, 'course' => (int)$course->id]),
-                $studentlabel
-            )
+                s($studentfullname)
+            ),
+            ['data-value' => $sortname]
         );
 
         $perproblem = is_array($entry['problems'] ?? null) ? $entry['problems'] : [];
@@ -234,7 +337,8 @@ if (!$journal) {
         foreach ($problemslist as $pr) {
             $dbid = (int)$pr->dbid;
             $agg = $perproblem[$dbid] ?? null;
-            $cell = new html_table_cell('—');
+            $cellcontent = '—';
+            $cellattrs = [];
             if (is_array($agg)) {
                 $display = (string)($agg['text'] ?? '');
                 $submitid = (int)($agg['sid'] ?? 0);
@@ -244,34 +348,40 @@ if (!$journal) {
                     $display = 'CE';
                 }
                 if ($display !== '') {
-                    $content = ($cansee && $submitid > 0)
+                    $cellcontent = ($cansee && $submitid > 0)
                         ? html_writer::link(
                             new moodle_url('/mod/contester/details.php', ['a' => (int)$contester->id, 'sid' => $submitid]),
                             s($display)
                         )
                         : s($display);
-                    $cell = new html_table_cell($content);
                     if (!empty($agg['correct'])) {
-                        $cell->attributes['class'] = 'table-success fw-bold';
+                        $cellattrs['class'] = 'table-success fw-bold';
                     } else if (!empty($agg['attempted'])) {
-                        $cell->attributes['class'] = 'table-danger';
+                        $cellattrs['class'] = 'table-danger';
                     } else if (!empty($agg['pending'])) {
-                        $cell->attributes['class'] = 'table-info';
+                        $cellattrs['class'] = 'table-info';
                     } else if (!empty($agg['has_attempts'])) {
-                        $cell->attributes['class'] = 'table-warning';
+                        $cellattrs['class'] = 'table-warning';
                     }
                 }
             }
-            $row->cells[] = $cell;
+            echo html_writer::tag('td', $cellcontent, $cellattrs);
         }
 
-        $row->cells[] = new html_table_cell((string)(int)($entry['solved'] ?? 0));
-        $pts = (float)($entry['total_points'] ?? 0.0);
-        $row->cells[] = new html_table_cell(number_format($pts, 2, '.', ''));
-        $table->data[] = $row;
+        echo html_writer::tag('td', (string)$solved, ['data-value' => (string)$solved]);
+        echo html_writer::tag('td', $ptsformatted, ['data-value' => $ptsformatted]);
+        echo html_writer::end_tag('tr');
     }
+    echo html_writer::end_tag('tbody');
+    echo html_writer::end_tag('table');
+    echo html_writer::end_div();
 
-    echo html_writer::div(html_writer::table($table), 'table-responsive');
+    $PAGE->requires->js_call_amd('mod_contester/journal_sort', 'init', [
+        $tableid,
+        $statusid,
+        'journal-sort',
+        get_string('sorted_status', 'mod_contester'),
+    ]);
 }
 
 echo $OUTPUT->footer();

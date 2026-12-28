@@ -34,4 +34,13 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => 'mod/contester:view',
     ],
+    'mod_contester_reorder_problems' => [
+        'classname' => '\mod_contester\external\reorder_problems',
+        'methodname' => 'execute',
+        'description' => 'Persist the display order of problems mapped into a contester activity.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'mod/contester:manageproblems',
+    ],
 ];

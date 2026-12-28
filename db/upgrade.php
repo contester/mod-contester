@@ -105,5 +105,38 @@ function xmldb_contester_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026122600, 'contester');
     }
 
+    if ($oldversion < 2026122800) {
+        $table = new xmldb_table('contester_problemmap');
+        $sortorderfield = new xmldb_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'problemid');
+        if (!$dbman->field_exists($table, $sortorderfield)) {
+            $dbman->add_field($table, $sortorderfield);
+        }
+
+        $sortorderindex = new xmldb_index('contester_sortorder_ix', XMLDB_INDEX_NOTUNIQUE, ['contesterid', 'sortorder', 'id']);
+        if (!$dbman->index_exists($table, $sortorderindex)) {
+            $dbman->add_index($table, $sortorderindex);
+        }
+
+        // Backfill existing problem mappings per contest in original pm.id ASC order with contiguous 1..N.
+        $tx = $DB->start_delegated_transaction();
+        $rs = $DB->get_recordset('contester_problemmap', null, 'contesterid ASC, id ASC', 'id, contesterid');
+        $lastcid = null;
+        $pos = 0;
+        foreach ($rs as $row) {
+            $cid = (int)$row->contesterid;
+            if ($cid !== $lastcid) {
+                $lastcid = $cid;
+                $pos = 1;
+            } else {
+                $pos++;
+            }
+            $DB->set_field('contester_problemmap', 'sortorder', $pos, ['id' => (int)$row->id]);
+        }
+        $rs->close();
+        $tx->allow_commit();
+
+        upgrade_mod_savepoint(true, 2026122800, 'contester');
+    }
+
     return true;
 }

@@ -107,9 +107,19 @@ class restore_contester_activity_structure_step extends restore_activity_structu
             return;
         }
 
+        $sortorder = isset($data->sortorder) ? (int)$data->sortorder : 0;
+        if ($sortorder <= 0) {
+            $maxsort = (int)$DB->get_field_sql(
+                'SELECT COALESCE(MAX(sortorder), 0) FROM {contester_problemmap} WHERE contesterid = ?',
+                [$contesterid]
+            );
+            $sortorder = $maxsort + 1;
+        }
+
         $record = (object)[
             'contesterid' => $contesterid,
             'problemid' => (int)$problem->id,
+            'sortorder' => $sortorder,
         ];
         $DB->insert_record('contester_problemmap', $record);
     }

@@ -42,7 +42,7 @@ $mappedproblems = $DB->get_records_sql(
        FROM {contester_problemmap} pm
        JOIN {contester_problems} p ON p.id = pm.problemid
       WHERE pm.contesterid = ?
-      ORDER BY pm.id ASC',
+      ORDER BY pm.sortorder ASC, pm.id ASC',
     [(int)$contester->id]
 );
 

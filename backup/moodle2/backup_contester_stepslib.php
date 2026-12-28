@@ -56,6 +56,7 @@ class backup_contester_activity_structure_step extends backup_activity_structure
         $problemmap = new backup_nested_element('problemmap', ['id'], [
             'problemid',
             'problem_dbid',
+            'sortorder',
         ]);
 
         $submits = new backup_nested_element('submits');
@@ -105,11 +106,11 @@ class backup_contester_activity_structure_step extends backup_activity_structure
         $contester->set_source_table('contester', ['id' => backup::VAR_ACTIVITYID]);
 
         $problemmap->set_source_sql(
-            'SELECT pm.id, pm.problemid, p.dbid AS problem_dbid
+            'SELECT pm.id, pm.problemid, p.dbid AS problem_dbid, pm.sortorder
                FROM {contester_problemmap} pm
                JOIN {contester_problems} p ON p.id = pm.problemid
               WHERE pm.contesterid = ?
-           ORDER BY pm.id ASC',
+           ORDER BY pm.sortorder ASC, pm.id ASC',
             [backup::VAR_PARENTID]
         );
 
