@@ -39,6 +39,10 @@ if (!\mod_contester\local\access::can_view_own_solutions($contester, $context)) 
     throw new \moodle_exception('accessdenied', 'mod_contester');
 }
 
+if ($thisorall === 1 && !isguestuser()) {
+    redirect(new moodle_url('/mod/contester/user_solutions.php', ['a' => (int)$contester->id]));
+}
+
 $url = new moodle_url('/mod/contester/my_solutions.php', ['a' => $contester->id, 'tha' => $thisorall, 'page' => $page]);
 contester_page_header($cm, $course, $contester, $context, $url, get_string('mysolutions', 'mod_contester'), 'mysolutions');
 
@@ -50,16 +54,16 @@ echo html_writer::tag(
     ['class' => 'text-muted mb-2']
 );
 
-$thislabel = s(get_string('thiscontester', 'mod_contester'));
-$alllabel = s(get_string('all', 'mod_contester'));
-if ($thisorall === 1) {
-    $thislabel = html_writer::link(new moodle_url('/mod/contester/my_solutions.php', ['a' => $contester->id, 'tha' => 0]), $thislabel);
-    $alllabel = html_writer::tag('strong', $alllabel);
+$thislabel = html_writer::tag('strong', s(get_string('thiscontester', 'mod_contester')));
+if (!isguestuser()) {
+    $alllabel = html_writer::link(
+        new moodle_url('/mod/contester/user_solutions.php', ['a' => (int)$contester->id]),
+        s(get_string('allhistory', 'mod_contester'))
+    );
+    echo html_writer::tag('p', s(get_string('solutionlist', 'mod_contester')) . ' (' . $thislabel . ' / ' . $alllabel . ')', ['class' => 'mb-3']);
 } else {
-    $thislabel = html_writer::tag('strong', $thislabel);
-    $alllabel = html_writer::link(new moodle_url('/mod/contester/my_solutions.php', ['a' => $contester->id, 'tha' => 1]), $alllabel);
+    echo html_writer::tag('p', s(get_string('solutionlist', 'mod_contester')) . ' (' . $thislabel . ')', ['class' => 'mb-3']);
 }
-echo html_writer::tag('p', s(get_string('solutionlist', 'mod_contester')) . ' (' . $thislabel . ' / ' . $alllabel . ')', ['class' => 'mb-3']);
 
 $where = 's.student = :userid';
 $params = ['userid' => (int)$USER->id];

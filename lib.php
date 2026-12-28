@@ -343,4 +343,106 @@ function contester_extend_settings_navigation(settings_navigation $settingsnav, 
             'contester_bridge'
         );
     }
+
+    if (isloggedin() && !isguestuser() && has_capability('mod/contester:view', $context)) {
+        $contesternode->add(
+            get_string('myhistory', 'mod_contester'),
+            new moodle_url('/mod/contester/user_solutions.php', ['id' => $cmid]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'contester_my_history'
+        );
+    }
+}
+
+/**
+ * Adds a "My submission history" link to course navigation when a course contains contester activities.
+ *
+ * @param navigation_node $navigation Course navigation node.
+ * @param stdClass $course Course record.
+ * @param context_course $context Course context.
+ * @return void
+ */
+function contester_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context): void {
+    global $DB;
+
+    if (!isloggedin() || isguestuser()) {
+        return;
+    }
+    if (!$DB->record_exists('contester', ['course' => (int)$course->id])) {
+        return;
+    }
+
+    $navigation->add(
+        get_string('myhistory', 'mod_contester'),
+        new moodle_url('/mod/contester/user_solutions.php', ['courseid' => (int)$course->id]),
+        navigation_node::TYPE_CUSTOM,
+        null,
+        'contester_course_history',
+        new pix_icon('i/report', '')
+    );
+}
+
+/**
+ * Adds a submission history link to Moodle user profile pages.
+ *
+ * @param \core_user\output\myprofile\tree $tree Profile navigation tree.
+ * @param stdClass $user Target user whose profile is being viewed.
+ * @param bool $iscurrentuser Whether the viewer is looking at their own profile.
+ * @param stdClass|null $course Course object if viewing course profile.
+ * @return void
+ */
+function mod_contester_myprofile_navigation(
+    \core_user\output\myprofile\tree $tree,
+    stdClass $user,
+    bool $iscurrentuser,
+    ?stdClass $course
+): void {
+    global $USER;
+
+    if (!isloggedin() || isguestuser()) {
+        return;
+    }
+
+    $canedit = \mod_contester\local\access::can_edit_problems();
+    $allowed = $iscurrentuser || $canedit;
+    if (!$allowed) {
+        if ($course !== null && (int)$course->id !== SITEID) {
+            if (!\mod_contester\local\user_history::teacher_can_view_course_contesters((int)$USER->id, (int)$course->id)) {
+                return;
+            }
+        }
+        $teachercontesters = \mod_contester\local\user_history::get_teacher_contester_ids((int)$USER->id);
+        if (empty($teachercontesters)) {
+            return;
+        }
+        if (!\mod_contester\local\user_history::teacher_can_view_target_user((int)$user->id, $teachercontesters)) {
+            return;
+        }
+        $allowed = true;
+    }
+
+    if (!$allowed) {
+        return;
+    }
+
+    $params = ['userid' => (int)$user->id];
+    if ($course !== null && (int)$course->id !== SITEID) {
+        $params['courseid'] = (int)$course->id;
+    }
+    $url = new moodle_url('/mod/contester/user_solutions.php', $params);
+    $cats = $tree->categories;
+    $category = isset($cats['reports']) ? 'reports' : (isset($cats['miscellaneous']) ? 'miscellaneous' : null);
+    if ($category === null) {
+        return;
+    }
+
+    $node = new \core_user\output\myprofile\node(
+        $category,
+        'contester_user_history',
+        get_string('userhistory', 'mod_contester'),
+        null,
+        $url
+    );
+    $tree->add_node($node);
 }

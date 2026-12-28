@@ -323,14 +323,21 @@ if (!$journal) {
             'data-sort-uid' => (string)$studentid,
         ]);
 
-        echo html_writer::tag(
-            'td',
-            html_writer::link(
-                new moodle_url('/user/view.php', ['id' => $studentid, 'course' => (int)$course->id]),
-                s($studentfullname)
-            ),
-            ['data-value' => $sortname]
+        $studentcell = html_writer::link(
+            new moodle_url('/user/view.php', ['id' => $studentid, 'course' => (int)$course->id]),
+            s($studentfullname)
         );
+        if (!isguestuser() && ($canteacher || $studentid === $currentuid || \mod_contester\local\access::can_edit_problems())) {
+            $studentcell .= ' ' . html_writer::link(
+                new moodle_url('/mod/contester/user_solutions.php', ['a' => (int)$contester->id, 'userid' => $studentid]),
+                s(get_string('historylink', 'mod_contester')),
+                [
+                    'class' => 'contester-history-link badge bg-light text-secondary border text-decoration-none ms-1',
+                    'title' => get_string('historylink_title', 'mod_contester', $studentfullname),
+                ]
+            );
+        }
+        echo html_writer::tag('td', $studentcell, ['data-value' => $sortname]);
 
         $perproblem = is_array($entry['problems'] ?? null) ? $entry['problems'] : [];
         $cansee = $canteacher || !empty($contester->freeview) || ($studentid === $currentuid);

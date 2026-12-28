@@ -158,9 +158,22 @@ if (!$solutions) {
                 (string)(int)$solution->id
             )
             : (string)(int)$solution->id;
+        $studentid = (int)$solution->student;
+        $studentfullname = fullname($solution);
+        $studentcell = s($studentfullname);
+        if (!isguestuser() && ($canteacher || $studentid === (int)$USER->id || \mod_contester\local\access::can_edit_problems())) {
+            $studentcell .= ' ' . html_writer::link(
+                new moodle_url('/mod/contester/user_solutions.php', ['a' => (int)$contester->id, 'userid' => $studentid]),
+                s(get_string('historylink', 'mod_contester')),
+                [
+                    'class' => 'contester-history-link badge bg-light text-secondary border text-decoration-none ms-1',
+                    'title' => get_string('historylink_title', 'mod_contester', $studentfullname),
+                ]
+            );
+        }
         $table->data[] = [
             $idcell,
-            s(fullname($solution)),
+            $studentcell,
             s((string)($solution->langname ?? '')),
             s(\mod_contester\local\verdict::format_time_ms($solution->max_time !== null ? (int)$solution->max_time : null)),
             $sizecell,
