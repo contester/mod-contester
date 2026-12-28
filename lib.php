@@ -28,9 +28,9 @@ defined('MOODLE_INTERNAL') || die();
  * Returns whether mod_contester supports a given Moodle feature.
  *
  * @param string $feature FEATURE_xx constant.
- * @return bool|int|null
+ * @return string|bool|int|null
  */
-function contester_supports(string $feature): bool|int|null {
+function contester_supports(string $feature): string|bool|int|null {
     return match ($feature) {
         FEATURE_MOD_INTRO => true,
         FEATURE_SHOW_DESCRIPTION => true,

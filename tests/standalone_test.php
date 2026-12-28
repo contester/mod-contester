@@ -9,8 +9,17 @@ define('FORMAT_MOODLE', 0);
 define('FORMAT_HTML', 1);
 define('FORMAT_PLAIN', 2);
 define('FORMAT_MARKDOWN', 4);
+define('FEATURE_MOD_INTRO', 'mod_intro');
+define('FEATURE_SHOW_DESCRIPTION', 'showdescription');
+define('FEATURE_GROUPS', 'groups');
+define('FEATURE_GROUPINGS', 'groupings');
+define('FEATURE_GRADE_HAS_GRADE', 'grade_has_grade');
+define('FEATURE_BACKUP_MOODLE2', 'backup_moodle2');
+define('FEATURE_MOD_PURPOSE', 'mod_purpose');
+define('MOD_PURPOSE_ASSESSMENT', 'assessment');
 
 $root = dirname(__DIR__);
+require_once $root . '/lib.php';
 require_once $root . '/classes/local/bridge_exception.php';
 require_once $root . '/classes/local/bridge_client.php';
 require_once $root . '/classes/local/problem_ref.php';
@@ -505,6 +514,16 @@ assert_eq(problem_ref::classify_bridge_error(502, 'problem not found via API')['
 assert_eq(problem_ref::classify_bridge_error(400, 'bad request')['code'], 'invalid_url', 'classify 400');
 assert_eq(problem_ref::classify_bridge_error(502, 'cannot find owner/name in url')['code'], 'invalid_url', 'classify cannot find owner/name');
 assert_eq(problem_ref::classify_bridge_error(500, 'unexpected internal panic')['code'], 'generic', 'classify generic fallback');
+
+// --- 4b. Core callback tests ---
+assert_eq(contester_supports(FEATURE_MOD_PURPOSE), 'assessment', 'supports FEATURE_MOD_PURPOSE returns string assessment');
+assert_eq(contester_supports(FEATURE_MOD_INTRO), true, 'supports FEATURE_MOD_INTRO');
+assert_eq(contester_supports(FEATURE_SHOW_DESCRIPTION), true, 'supports FEATURE_SHOW_DESCRIPTION');
+assert_eq(contester_supports(FEATURE_GROUPS), true, 'supports FEATURE_GROUPS');
+assert_eq(contester_supports(FEATURE_GROUPINGS), true, 'supports FEATURE_GROUPINGS');
+assert_eq(contester_supports(FEATURE_GRADE_HAS_GRADE), true, 'supports FEATURE_GRADE_HAS_GRADE');
+assert_eq(contester_supports(FEATURE_BACKUP_MOODLE2), true, 'supports FEATURE_BACKUP_MOODLE2');
+assert_eq(contester_supports('unknown_feature'), null, 'supports unknown feature returns null');
 
 // --- 5. Optional live mock bridge_client tests ---
 $mockUrl = $argv[1] ?? '';
