@@ -99,6 +99,57 @@ $targetuser = $DB->get_record(
 $tz = \core_date::get_user_timezone_object();
 $daterange = \mod_contester\local\user_history::parse_date_range($datefromraw, $datetoraw, $tz);
 
+// Build allowed contest scope for querying targetuser's submissions.
+$clickablemap = [];
+$allowedcontesterids = null; // null means unrestricted (admin).
+$selfscope = null;
+
+if ($scope === 'admin') {
+    $allactive = $DB->get_records_sql(
+        "SELECT c.id AS contesterid,
+                c.course AS courseid,
+                c.name AS contestername,
+                crs.fullname AS coursefullname,
+                crs.shortname AS courseshortname,
+                cm.id AS cmid
+           FROM {contester} c
+           JOIN {course} crs ON crs.id = c.course
+           JOIN {modules} m ON m.name = 'contester'
+           JOIN {course_modules} cm ON cm.module = m.id AND cm.instance = c.id AND cm.deletioninprogress = 0
+       ORDER BY crs.fullname ASC, c.name ASC, c.id ASC"
+    );
+    foreach ($allactive as $crow) {
+        $clickablemap[(int)$crow->contesterid] = $crow;
+    }
+} else if ($scope === 'teacher') {
+    $clickablemap = $teachercontesters;
+    $allowedcontesterids = array_keys($teachercontesters);
+} else {
+    $selfscope = \mod_contester\local\user_history::get_self_accessible_scope($targetuserid, null, false);
+    $clickablemap = $selfscope['clickable'];
+    $allowedcontesterids = array_values(array_unique(array_merge(
+        $selfscope['clickable_ids'],
+        $selfscope['deleted_ids']
+    )));
+}
+
+// Populate filter dropdowns strictly from allowed scope.
+$courseoptions = [];
+$contestoptions = [];
+foreach ($clickablemap as $cid => $crow) {
+    $crsid = (int)$crow->courseid;
+    $courseoptions[$crsid] = (string)$crow->coursefullname;
+    if ($fcourse === 0 || $crsid === $fcourse) {
+        $contestoptions[(int)$cid] = (string)$crow->courseshortname . ': ' . (string)$crow->contestername;
+    }
+}
+asort($courseoptions);
+asort($contestoptions);
+
+if ($fcourse > 0 && $fcontest > 0 && !isset($contestoptions[$fcontest])) {
+    $fcontest = 0;
+}
+
 $pageparams = array_merge($basecontextparams, [
     'userid' => $targetuserid,
 ]);
@@ -161,6 +212,7 @@ if ($isadmin || $isteacher) {
     foreach ($basecontextparams as $pk => $pv) {
         echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $pk, 'value' => (string)$pv]);
     }
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'userid', 'value' => (string)$targetuserid]);
     echo html_writer::start_div('row g-2 align-items-end');
     echo html_writer::start_div('col-md-6');
     echo html_writer::tag('label', s(get_string('searchusers', 'mod_contester')), ['for' => 'contester-user-search', 'class' => 'form-label']);
@@ -228,53 +280,6 @@ echo html_writer::div(
 if ($daterange['invalid']) {
     echo $OUTPUT->notification(s(get_string('invaliddate', 'mod_contester')), \core\output\notification::NOTIFY_WARNING);
 }
-
-// Build allowed contest scope for querying targetuser's submissions.
-$clickablemap = [];
-$allowedcontesterids = null; // null means unrestricted (admin).
-$selfscope = null;
-
-if ($scope === 'admin') {
-    $allactive = $DB->get_records_sql(
-        "SELECT c.id AS contesterid,
-                c.course AS courseid,
-                c.name AS contestername,
-                crs.fullname AS coursefullname,
-                crs.shortname AS courseshortname,
-                cm.id AS cmid
-           FROM {contester} c
-           JOIN {course} crs ON crs.id = c.course
-           JOIN {modules} m ON m.name = 'contester'
-           JOIN {course_modules} cm ON cm.module = m.id AND cm.instance = c.id AND cm.deletioninprogress = 0
-       ORDER BY crs.fullname ASC, c.name ASC, c.id ASC"
-    );
-    foreach ($allactive as $crow) {
-        $clickablemap[(int)$crow->contesterid] = $crow;
-    }
-} else if ($scope === 'teacher') {
-    $clickablemap = $teachercontesters;
-    $allowedcontesterids = array_keys($teachercontesters);
-} else {
-    $selfscope = \mod_contester\local\user_history::get_self_accessible_scope($targetuserid, null, false);
-    $clickablemap = $selfscope['clickable'];
-    $allowedcontesterids = array_values(array_unique(array_merge(
-        $selfscope['clickable_ids'],
-        $selfscope['deleted_ids']
-    )));
-}
-
-// Populate filter dropdowns strictly from allowed scope.
-$courseoptions = [];
-$contestoptions = [];
-foreach ($clickablemap as $cid => $crow) {
-    $crsid = (int)$crow->courseid;
-    $courseoptions[$crsid] = (string)$crow->coursefullname;
-    if ($fcourse === 0 || $crsid === $fcourse) {
-        $contestoptions[(int)$cid] = (string)$crow->courseshortname . ': ' . (string)$crow->contestername;
-    }
-}
-asort($courseoptions);
-asort($contestoptions);
 
 $languages = $DB->get_records('contester_languages', null, 'name ASC, id ASC');
 

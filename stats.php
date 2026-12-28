@@ -53,6 +53,11 @@ if (!\mod_contester\local\access::can_edit_problems()) {
     throw new \moodle_exception('accessdenied', 'mod_contester');
 }
 
+$filteroptions = \mod_contester\local\stats::get_filter_options($courseid);
+if ($courseid > 0 && $contesterid > 0 && !isset($filteroptions['contests'][$contesterid])) {
+    $contesterid = 0;
+}
+
 $pageparams = array_merge($basecontextparams, ['period' => $period]);
 if ($courseid > 0) {
     $pageparams['courseid'] = $courseid;
@@ -104,7 +109,6 @@ foreach ($periodlabels as $pkey => $plabel) {
 echo html_writer::tag('ul', implode('', $pills), ['class' => 'nav nav-pills mb-3']);
 
 // Filter bar (course/contest; defaults to site-wide).
-$filteroptions = \mod_contester\local\stats::get_filter_options($courseid);
 echo html_writer::start_tag('form', [
     'method' => 'get',
     'action' => (new moodle_url('/mod/contester/stats.php'))->out(false),

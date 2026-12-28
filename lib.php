@@ -370,7 +370,7 @@ function contester_extend_settings_navigation(settings_navigation $settingsnav, 
  * @param context_course $context Course context.
  * @return void
  */
-function contester_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context): void {
+function mod_contester_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context): void {
     global $DB;
 
     if (!isloggedin() || isguestuser()) {
@@ -407,7 +407,7 @@ function mod_contester_myprofile_navigation(
 ): void {
     global $USER;
 
-    if (!isloggedin() || isguestuser()) {
+    if (!isloggedin() || isguestuser() || isguestuser($user)) {
         return;
     }
 
