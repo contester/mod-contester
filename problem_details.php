@@ -206,4 +206,19 @@ echo html_writer::end_div();
 echo html_writer::end_div();
 echo html_writer::end_tag('form');
 
+$usage = \mod_contester\local\problem_usage::get_contests_for_problem(
+    (int)$problem->id,
+    (int)$problem->dbid,
+    true,
+    (int)$USER->id
+);
+echo html_writer::start_tag('section', ['id' => 'contester-used-in', 'class' => 'mt-4']);
+echo $OUTPUT->heading(
+    s(get_string('usedincontests', 'mod_contester')) . ' ' .
+    html_writer::span((string)(int)$usage['total'], 'badge bg-secondary text-white fs-6'),
+    4
+);
+echo contester_render_problem_contests_table($usage, (int)$contester->id);
+echo html_writer::end_tag('section');
+
 echo $OUTPUT->footer();

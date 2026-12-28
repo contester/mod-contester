@@ -113,12 +113,18 @@ if (!$problems) {
     echo $OUTPUT->notification(get_string('noproblems', 'mod_contester'), \core\output\notification::NOTIFY_INFO);
 } else {
     $canedit = \mod_contester\local\access::can_edit_problems();
+    $contestcounts = \mod_contester\local\problem_usage::get_contest_counts_for_problems(
+        array_keys($problems),
+        $canedit,
+        (int)$USER->id
+    );
     $table = new html_table();
     $table->attributes['class'] = 'table table-striped table-hover table-sm generaltable';
     $table->head = [
         'dbid',
         get_string('problemname', 'mod_contester'),
         get_string('backend_ref', 'mod_contester'),
+        get_string('contests', 'mod_contester'),
         get_string('action', 'mod_contester'),
     ];
     foreach ($problems as $p) {
@@ -146,6 +152,18 @@ if (!$problems) {
             );
         }
 
+        $cnt = $contestcounts[(int)$p->id] ?? ['visible' => 0, 'hidden' => 0, 'total' => 0];
+        $usageurl = new moodle_url('/mod/contester/problem_preview.php', ['a' => $contester->id, 'pid' => (int)$p->id]);
+        $usageurl->set_anchor('contester-used-in');
+        if ($canedit) {
+            $contestscell = html_writer::link($usageurl, (string)(int)$cnt['total']);
+        } else {
+            $contestscell = html_writer::link($usageurl, (string)(int)$cnt['visible']);
+            if ($cnt['hidden'] > 0) {
+                $contestscell .= ' ' . html_writer::span('(+' . (int)$cnt['hidden'] . ')', 'text-muted small');
+            }
+        }
+
         $table->data[] = [
             (string)(int)$p->dbid,
             html_writer::link(
@@ -153,6 +171,7 @@ if (!$problems) {
                 s($p->name)
             ),
             $backendcell,
+            $contestscell,
             implode(' · ', $actions),
         ];
     }

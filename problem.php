@@ -224,6 +224,28 @@ if ($tags) {
     );
 }
 
+if (\mod_contester\local\access::can_manage_problems($context) || \mod_contester\local\access::can_edit_problems()) {
+    $canedit = \mod_contester\local\access::can_edit_problems();
+    $usage = \mod_contester\local\problem_usage::get_contests_for_problem(
+        (int)$problem->id,
+        (int)$problem->dbid,
+        $canedit,
+        (int)$USER->id
+    );
+    $usagesummary = $usage['hidden_count'] > 0
+        ? get_string('usedincontests_summary_hidden', 'mod_contester', (object)[
+            'visible' => count($usage['visible']),
+            'hidden' => (int)$usage['hidden_count'],
+        ])
+        : get_string('usedincontests_summary', 'mod_contester', (int)$usage['total']);
+    echo html_writer::tag(
+        'details',
+        html_writer::tag('summary', s($usagesummary)) .
+        contester_render_problem_contests_table($usage, (int)$contester->id),
+        ['id' => 'contester-used-in', 'class' => 'contester-disclosure border rounded p-2 mb-3']
+    );
+}
+
 if ($problemnav['total'] > 1) {
     $prevblock = $problemnav['prev'] !== null
         ? html_writer::link(

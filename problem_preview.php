@@ -123,4 +123,23 @@ if ($tags) {
     echo html_writer::div(html_writer::tag('strong', s(get_string('tags', 'mod_contester')) . ': ') . implode(' ', $tagbadges), 'mb-3');
 }
 
+$canedit = \mod_contester\local\access::can_edit_problems();
+$usage = \mod_contester\local\problem_usage::get_contests_for_problem(
+    (int)$problem->id,
+    (int)$problem->dbid,
+    $canedit,
+    (int)$USER->id
+);
+$usagebadge = $usage['hidden_count'] > 0
+    ? count($usage['visible']) . ' (+' . (int)$usage['hidden_count'] . ')'
+    : (string)(int)$usage['total'];
+echo html_writer::start_tag('section', ['id' => 'contester-used-in', 'class' => 'mt-4']);
+echo $OUTPUT->heading(
+    s(get_string('usedincontests', 'mod_contester')) . ' ' .
+    html_writer::span(s($usagebadge), 'badge bg-secondary text-white fs-6'),
+    4
+);
+echo contester_render_problem_contests_table($usage, (int)$contester->id);
+echo html_writer::end_tag('section');
+
 echo $OUTPUT->footer();

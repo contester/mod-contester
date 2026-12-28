@@ -17,12 +17,14 @@ require_once $root . '/classes/local/problem_ref.php';
 require_once $root . '/classes/local/verdict.php';
 require_once $root . '/classes/local/scoring.php';
 require_once $root . '/classes/local/problem_order.php';
+require_once $root . '/classes/local/problem_usage.php';
 require_once $root . '/classes/local/statement_assets.php';
 require_once $root . '/classes/local/problem_sync.php';
 
 use mod_contester\local\bridge_client;
 use mod_contester\local\bridge_exception;
 use mod_contester\local\problem_order;
+use mod_contester\local\problem_usage;
 use mod_contester\local\problem_ref;
 use mod_contester\local\problem_sync;
 use mod_contester\local\scoring;
@@ -192,6 +194,19 @@ assert_eq($navMiss['index'], -1, 'nav missing index=-1');
 assert_eq($navMiss['prev'], null, 'nav missing prev=null');
 assert_eq($navMiss['current'], null, 'nav missing current=null');
 assert_eq($navMiss['next'], null, 'nav missing next=null');
+
+// --- 2d. Problem usage counts tests ---
+$usageCounts = problem_usage::aggregate_counts([
+    ['problemid' => 1, 'contesterid' => 10],
+    ['problemid' => 1, 'contesterid' => 10], // duplicate pair ignored
+    (object)['problemid' => 1, 'contesterid' => 20],
+    ['problemid' => 1, 'contesterid' => 30],
+    ['problemid' => 2, 'contesterid' => 20],
+    ['problemid' => 0, 'contesterid' => 10], // invalid ignored
+], [10 => true, 20 => false, 30 => true]);
+assert_eq($usageCounts[1], ['visible' => 2, 'hidden' => 1, 'total' => 3], 'usage counts dedupe and split visible/hidden');
+assert_eq($usageCounts[2], ['visible' => 0, 'hidden' => 1, 'total' => 1], 'usage counts hidden only');
+assert_true(!isset($usageCounts[0]), 'usage counts skips invalid problemid');
 
 // --- 3. Statement assets tests ---
 $imgRes = statement_assets::rewrite_img_task_urls(
