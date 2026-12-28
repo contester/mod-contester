@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_contester';
-$plugin->version = 2026122800;
+$plugin->version = 2026122801;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
-$plugin->release = '2.1.0';
+$plugin->release = '2.2.0';
 $plugin->maturity = MATURITY_RC;

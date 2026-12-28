@@ -54,7 +54,8 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="contesterproblem" UNIQUE="true" FIELDS="contesterid, problemid" NEXT="contester_sortorder_ix"/>
-        <INDEX NAME="contester_sortorder_ix" UNIQUE="false" FIELDS="contesterid, sortorder, id" PREVIOUS="contesterproblem"/>
+        <INDEX NAME="contester_sortorder_ix" UNIQUE="false" FIELDS="contesterid, sortorder, id" PREVIOUS="contesterproblem" NEXT="problem_contester_ix"/>
+        <INDEX NAME="problem_contester_ix" UNIQUE="false" FIELDS="problemid, contesterid" PREVIOUS="contester_sortorder_ix"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="contester_problems" COMMENT="Problem definitions and backend references">
@@ -140,7 +141,10 @@
         <INDEX NAME="processed" UNIQUE="false" FIELDS="processed" PREVIOUS="submitted_uts" NEXT="con_stu_pro_sub_ix"/>
         <INDEX NAME="con_stu_pro_sub_ix" UNIQUE="false" FIELDS="contester, student, problem, submitted_uts" PREVIOUS="processed" NEXT="con_pro_proc_ix"/>
         <INDEX NAME="con_pro_proc_ix" UNIQUE="false" FIELDS="contester, problem, processed" PREVIOUS="con_stu_pro_sub_ix" NEXT="testing_id_ix"/>
-        <INDEX NAME="testing_id_ix" UNIQUE="false" FIELDS="testing_id" PREVIOUS="con_pro_proc_ix"/>
+        <INDEX NAME="testing_id_ix" UNIQUE="false" FIELDS="testing_id" PREVIOUS="con_pro_proc_ix" NEXT="stu_pro_sub_ix"/>
+        <INDEX NAME="stu_pro_sub_ix" UNIQUE="false" FIELDS="student, problem, submitted_uts" PREVIOUS="testing_id_ix" NEXT="stu_sub_id_ix"/>
+        <INDEX NAME="stu_sub_id_ix" UNIQUE="false" FIELDS="student, submitted_uts, id" PREVIOUS="stu_pro_sub_ix" NEXT="sub_lang_ix"/>
+        <INDEX NAME="sub_lang_ix" UNIQUE="false" FIELDS="submitted_uts, lang" PREVIOUS="stu_sub_id_ix"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="contester_tagmap" COMMENT="Maps tags to problems">

@@ -138,5 +138,27 @@ function xmldb_contester_upgrade(int $oldversion): bool {
         upgrade_mod_savepoint(true, 2026122800, 'contester');
     }
 
+    if ($oldversion < 2026122801) {
+        $maptable = new xmldb_table('contester_problemmap');
+        $mapindex = new xmldb_index('problem_contester_ix', XMLDB_INDEX_NOTUNIQUE, ['problemid', 'contesterid']);
+        if (!$dbman->index_exists($maptable, $mapindex)) {
+            $dbman->add_index($maptable, $mapindex);
+        }
+
+        $submitstable = new xmldb_table('contester_submits');
+        $submitsindexes = [
+            new xmldb_index('stu_pro_sub_ix', XMLDB_INDEX_NOTUNIQUE, ['student', 'problem', 'submitted_uts']),
+            new xmldb_index('stu_sub_id_ix', XMLDB_INDEX_NOTUNIQUE, ['student', 'submitted_uts', 'id']),
+            new xmldb_index('sub_lang_ix', XMLDB_INDEX_NOTUNIQUE, ['submitted_uts', 'lang']),
+        ];
+        foreach ($submitsindexes as $index) {
+            if (!$dbman->index_exists($submitstable, $index)) {
+                $dbman->add_index($submitstable, $index);
+            }
+        }
+
+        upgrade_mod_savepoint(true, 2026122801, 'contester');
+    }
+
     return true;
 }
