@@ -57,6 +57,19 @@ $toolbar = [
         ['class' => 'btn btn-outline-secondary btn-sm']
     ),
 ];
+if (!isguestuser() && \mod_contester\local\access::can_view_own_solutions($contester, $context)) {
+    $myproburl = new moodle_url('/mod/contester/problem.php', [
+        'a' => $contester->id,
+        'pid' => (int)$problem->mapid,
+        'myfilter' => 'ac',
+    ]);
+    $myproburl->set_anchor('contester-my-problem-solutions');
+    $toolbar[] = html_writer::link(
+        $myproburl,
+        get_string('myproblemsolutions', 'mod_contester'),
+        ['class' => 'btn btn-outline-primary btn-sm']
+    );
+}
 if (\mod_contester\local\access::can_rejudge($context)) {
     $rejudgeform = html_writer::start_tag('form', [
         'method' => 'post',

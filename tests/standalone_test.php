@@ -18,6 +18,7 @@ require_once $root . '/classes/local/verdict.php';
 require_once $root . '/classes/local/scoring.php';
 require_once $root . '/classes/local/problem_order.php';
 require_once $root . '/classes/local/problem_usage.php';
+require_once $root . '/classes/local/user_history.php';
 require_once $root . '/classes/local/statement_assets.php';
 require_once $root . '/classes/local/problem_sync.php';
 
@@ -25,6 +26,7 @@ use mod_contester\local\bridge_client;
 use mod_contester\local\bridge_exception;
 use mod_contester\local\problem_order;
 use mod_contester\local\problem_usage;
+use mod_contester\local\user_history;
 use mod_contester\local\problem_ref;
 use mod_contester\local\problem_sync;
 use mod_contester\local\scoring;
@@ -207,6 +209,54 @@ $usageCounts = problem_usage::aggregate_counts([
 assert_eq($usageCounts[1], ['visible' => 2, 'hidden' => 1, 'total' => 3], 'usage counts dedupe and split visible/hidden');
 assert_eq($usageCounts[2], ['visible' => 0, 'hidden' => 1, 'total' => 1], 'usage counts hidden only');
 assert_true(!isset($usageCounts[0]), 'usage counts skips invalid problemid');
+
+// --- 2e. User history pure helper tests ---
+assert_eq(user_history::is_accepted_row(['processed' => 255, 'compiled' => 1, 'taken' => 10, 'passed' => 10]), true, 'AC row');
+assert_eq(user_history::is_accepted_row((object)['processed' => 255, 'compiled' => 1, 'taken' => 10, 'passed' => 9]), false, 'partial not AC');
+assert_eq(user_history::is_accepted_row(['processed' => 255, 'compiled' => 0, 'taken' => 0, 'passed' => 0]), false, 'CE not AC');
+assert_eq(user_history::is_accepted_row(['processed' => 1, 'compiled' => 1, 'taken' => 5, 'passed' => 5]), false, 'testing not AC');
+
+$sampleSubs = [
+    ['id' => 1, 'problem' => 10, 'lang' => 1, 'langname' => 'C++', 'processed' => 255, 'compiled' => 1, 'taken' => 5, 'passed' => 5],
+    ['id' => 2, 'problem' => 10, 'lang' => 1, 'langname' => 'C++', 'processed' => 255, 'compiled' => 1, 'taken' => 5, 'passed' => 3],
+    ['id' => 3, 'problem' => 10, 'lang' => 2, 'langname' => 'Python 3', 'processed' => 255, 'compiled' => 1, 'taken' => 5, 'passed' => 5],
+    ['id' => 4, 'problem' => 20, 'lang' => 2, 'langname' => 'Python 3', 'processed' => 255, 'compiled' => 1, 'taken' => 8, 'passed' => 8],
+    ['id' => 5, 'problem' => 30, 'lang' => 3, 'langname' => 'Pascal', 'processed' => 255, 'compiled' => 0, 'taken' => 0, 'passed' => 0],
+];
+$filteredAc = user_history::filter_problem_submissions($sampleSubs, 'ac');
+assert_eq($filteredAc['mode'], 'ac', 'filter mode ac');
+assert_eq($filteredAc['accepted_count'], 3, 'filter ac count=3');
+assert_eq($filteredAc['total_count'], 5, 'filter total count=5');
+assert_eq(count($filteredAc['rows']), 3, 'filter ac rows=3');
+
+$filteredAll = user_history::filter_problem_submissions($sampleSubs, 'all');
+assert_eq($filteredAll['mode'], 'all', 'filter mode all');
+assert_eq(count($filteredAll['rows']), 5, 'filter all rows=5');
+
+$histSummary = user_history::build_summary($sampleSubs, 2);
+assert_eq($histSummary['total'], 5, 'summary total=5');
+assert_eq($histSummary['accepted'], 3, 'summary accepted=3');
+assert_eq($histSummary['ac_pct'], 60.0, 'summary ac_pct=60.0');
+assert_eq($histSummary['unique_solved'], 2, 'summary unique_solved=2');
+assert_eq(count($histSummary['top_languages']), 2, 'summary top_languages capped at 2');
+assert_eq($histSummary['top_languages'][0]['name'], 'C++', 'summary top lang tie breaks alphabetically');
+assert_eq($histSummary['top_languages'][0]['count'], 2, 'summary top lang count=2');
+
+$utc = new DateTimeZone('UTC');
+$dr = user_history::parse_date_range('2026-01-10', '2026-01-12', $utc);
+assert_eq($dr['invalid'], false, 'valid date range');
+assert_eq($dr['from_uts'], (new DateTimeImmutable('2026-01-10 00:00:00', $utc))->getTimestamp(), 'date range from start of day');
+assert_eq($dr['to_uts'], (new DateTimeImmutable('2026-01-12 23:59:59', $utc))->getTimestamp(), 'date range to end of day');
+
+$drSwap = user_history::parse_date_range('2026-05-10', '2026-05-01', $utc);
+assert_eq($drSwap['from_value'], '2026-05-01', 'date range swaps from');
+assert_eq($drSwap['to_value'], '2026-05-10', 'date range swaps to');
+assert_true($drSwap['from_uts'] < $drSwap['to_uts'], 'swapped timestamps ordered');
+
+$drBad = user_history::parse_date_range('2026-02-31', 'not-a-date', $utc);
+assert_eq($drBad['invalid'], true, 'invalid dates flagged');
+assert_eq($drBad['from_uts'], null, 'invalid from null');
+assert_eq($drBad['to_uts'], null, 'invalid to null');
 
 // --- 3. Statement assets tests ---
 $imgRes = statement_assets::rewrite_img_task_urls(

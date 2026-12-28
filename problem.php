@@ -196,6 +196,145 @@ if (\mod_contester\local\access::can_edit_problems()) {
 }
 echo html_writer::div(implode(' ', $actions), 'd-flex flex-wrap gap-2 mb-4');
 
+if (!isguestuser() && \mod_contester\local\access::can_view_own_solutions($contester, $context)) {
+    $myfilterraw = optional_param('myfilter', '', PARAM_ALPHA);
+    $myopen = ($myfilterraw === 'ac' || $myfilterraw === 'all');
+    $mymode = ($myfilterraw === 'all') ? 'all' : 'ac';
+    $myhistory = \mod_contester\local\user_history::get_problem_submissions_for_user(
+        (int)$USER->id,
+        (int)$problem->dbid,
+        (int)$contester->id,
+        \mod_contester\local\access::can_edit_problems(),
+        $mymode,
+        50
+    );
+
+    $mysummary = get_string('myproblemsolutions_summary', 'mod_contester', (object)[
+        'accepted' => (int)$myhistory['accepted_count'],
+        'total' => (int)$myhistory['total_count'],
+    ]);
+
+    $acurl = new moodle_url('/mod/contester/problem.php', [
+        'a' => (int)$contester->id,
+        'pid' => (int)$problem->mapid,
+        'myfilter' => 'ac',
+    ]);
+    $acurl->set_anchor('contester-my-problem-solutions');
+    $allurl = new moodle_url('/mod/contester/problem.php', [
+        'a' => (int)$contester->id,
+        'pid' => (int)$problem->mapid,
+        'myfilter' => 'all',
+    ]);
+    $allurl->set_anchor('contester-my-problem-solutions');
+    $fullhistoryurl = new moodle_url('/mod/contester/user_solutions.php', [
+        'a' => (int)$contester->id,
+        'userid' => (int)$USER->id,
+        'problem' => (int)$problem->dbid,
+    ]);
+
+    $filterbar = html_writer::div(
+        html_writer::div(
+            html_writer::link(
+                $acurl,
+                s(get_string('acceptedonly', 'mod_contester') . ' (' . (int)$myhistory['accepted_count'] . ')'),
+                ['class' => 'btn btn-sm ' . ($mymode === 'ac' ? 'btn-primary' : 'btn-outline-secondary')]
+            ) . ' ' .
+            html_writer::link(
+                $allurl,
+                s(get_string('allsubmissions', 'mod_contester') . ' (' . (int)$myhistory['total_count'] . ')'),
+                ['class' => 'btn btn-sm ' . ($mymode === 'all' ? 'btn-primary' : 'btn-outline-secondary')]
+            ),
+            'd-flex flex-wrap gap-1'
+        ) .
+        html_writer::link(
+            $fullhistoryurl,
+            s(get_string('fullproblemhistory', 'mod_contester')),
+            ['class' => 'small align-self-center']
+        ),
+        'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3'
+    );
+
+    if (empty($myhistory['rows'])) {
+        $bodyhtml = $filterbar . html_writer::tag('p', s(get_string('nosolutions', 'mod_contester')), ['class' => 'text-muted mb-0']);
+    } else {
+        $mytable = new html_table();
+        $mytable->attributes['class'] = 'table table-striped table-hover table-sm generaltable mb-2';
+        $mytable->head = [
+            'ID',
+            get_string('modulename', 'mod_contester'),
+            get_string('prlanguage', 'mod_contester'),
+            get_string('date'),
+            get_string('status', 'mod_contester'),
+            get_string('passed', 'mod_contester'),
+            get_string('action', 'mod_contester'),
+        ];
+
+        foreach ($myhistory['rows'] as $row) {
+            $sum = $row->summary;
+            $passedtext = $sum['taken'] > 0 ? ((int)$sum['passed'] . ' / ' . (int)$sum['taken']) : '—';
+            if (!empty($row->can_view_links)) {
+                $idcell = html_writer::link(
+                    new moodle_url('/mod/contester/details.php', ['a' => (int)$row->contester, 'sid' => (int)$row->id]),
+                    (string)(int)$row->id
+                );
+                $contestcell = html_writer::link(
+                    new moodle_url('/mod/contester/view.php', ['a' => (int)$row->contester]),
+                    s((string)$row->contestername)
+                );
+                if (!empty($row->is_current)) {
+                    $contestcell .= ' ' . html_writer::span(s(get_string('thiscontester', 'mod_contester')), 'badge bg-primary text-white');
+                }
+                $rowactions = html_writer::link(
+                    new moodle_url('/mod/contester/details.php', ['a' => (int)$row->contester, 'sid' => (int)$row->id]),
+                    get_string('details', 'mod_contester'),
+                    ['class' => 'btn btn-outline-primary btn-sm me-1']
+                ) . html_writer::link(
+                    new moodle_url('/mod/contester/show_solution.php', ['a' => (int)$row->contester, 'sid' => (int)$row->id]),
+                    get_string('code', 'mod_contester'),
+                    ['class' => 'btn btn-outline-secondary btn-sm']
+                );
+            } else {
+                $idcell = (string)(int)$row->id;
+                $contestcell = html_writer::span(s(get_string('deletedcontest', 'mod_contester')), 'badge bg-secondary text-white');
+                $rowactions = '—';
+            }
+
+            $mytable->data[] = [
+                $idcell,
+                $contestcell,
+                s((string)($row->langname ?? ('#' . (int)$row->lang))),
+                userdate((int)$row->submitted_uts),
+                html_writer::span(s((string)$sum['label']), (string)$sum['badge']),
+                s($passedtext),
+                $rowactions,
+            ];
+        }
+
+        $bodyhtml = $filterbar . html_writer::div(html_writer::table($mytable), 'table-responsive');
+        if (!empty($myhistory['truncated'])) {
+            $bodyhtml .= html_writer::tag(
+                'p',
+                s(get_string('showingfirstn', 'mod_contester', 50)) . ' ' .
+                html_writer::link($fullhistoryurl, s(get_string('fullproblemhistory', 'mod_contester'))),
+                ['class' => 'text-muted small mb-0']
+            );
+        }
+    }
+
+    $detailsattrs = [
+        'id' => 'contester-my-problem-solutions',
+        'class' => 'contester-disclosure border rounded p-2 mb-4',
+    ];
+    if ($myopen) {
+        $detailsattrs['open'] = 'open';
+    }
+    echo html_writer::tag(
+        'details',
+        html_writer::tag('summary', s($mysummary)) . $bodyhtml,
+        $detailsattrs
+    );
+}
+
 $tags = $DB->get_records_sql(
     'SELECT t.id, t.tag
        FROM {contester_tagmap} tm
